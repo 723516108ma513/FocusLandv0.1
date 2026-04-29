@@ -25,6 +25,13 @@ export function ThreeIsland({ plantedTrees }: Props) {
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const [jsonDraft, setJsonDraft] = useState(() => serializeLayout(layout));
   const selectedObject = useMemo(() => layout.objects.find((item) => item.id === selectedObjectId), [layout.objects, selectedObjectId]);
+  const soundPlaceholders = useMemo(
+    () => [
+      { id: 'waves', label: 'Waves loop', file: 'assets/audio/waves-loop.mp3' },
+      { id: 'wind', label: 'Soft wind', file: 'assets/audio/wind-soft.mp3' },
+    ],
+    [],
+  );
 
   useEffect(() => {
     selectedPrefabRef.current = selectedPrefab;
@@ -58,7 +65,14 @@ export function ThreeIsland({ plantedTrees }: Props) {
       function animate(time: number) {
         if (disposed) return;
         resize();
+        api.updateEnvironment(time);
         api.controls.update();
+        objectLayer.current.children.forEach((object, index) => {
+          if (object.userData.sway) {
+            object.rotation.z = Math.sin(time * 0.0015 + index) * 0.025;
+            object.position.y = 0.5 + Math.sin(time * 0.002 + index) * 0.012;
+          }
+        });
         if (npcRef.current) {
           npcRef.current.position.y = 0.58 + Math.sin(time * 0.004) * 0.05;
           npcRef.current.rotation.y = Math.sin(time * 0.0015) * 0.28;
@@ -193,6 +207,15 @@ export function ThreeIsland({ plantedTrees }: Props) {
         <button type="button" onClick={removeSelected} disabled={!selectedObjectId}>Remove selected</button>
         <button type="button" onClick={saveJson}>Save JSON</button>
         <button type="button" onClick={loadJson}>Load JSON</button>
+      </div>
+
+      <div className="sound-placeholders" aria-label="Environmental sound placeholders">
+        {soundPlaceholders.map((sound) => (
+          <span key={sound.id}>
+            {sound.label}
+            <small>{sound.file}</small>
+          </span>
+        ))}
       </div>
 
       <textarea
