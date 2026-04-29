@@ -152,7 +152,7 @@ function App() {
   const [completedPomodoros, setCompletedPomodoros] = useState(7);
   const [focusMinutes, setFocusMinutes] = useState(185);
   const [isOnline, setIsOnline] = useState(false);
-  const [notice, setNotice] = useState('MVP 功能已就绪');
+  const [notice, setNotice] = useState('核心功能已就绪');
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
@@ -1527,7 +1527,7 @@ function ActionSheet({ title, onClose }: { title: string; onClose: () => void })
         <div className="sheet-handle" />
         <strong>{title}</strong>
         <p>
-          这里是 {title} 的 MVP 设置面板。当前版本先支持本地预览，后续会同步到后端用户偏好。
+          这里是 {title} 的基础设置面板。当前版本先支持本地预览，后续会同步到后端用户偏好。
         </p>
         <div className="sheet-options">
           {['轻柔', '平衡', '严格'].map((item) => (

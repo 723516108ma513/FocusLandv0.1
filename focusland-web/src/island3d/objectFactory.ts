@@ -28,14 +28,14 @@ function material(color: string) {
 }
 
 export const prefabDefinitions: PrefabDefinition[] = [
-  { type: 'tree', label: 'Tree', color: '#2f9b57' },
-  { type: 'flower', label: 'Flowers', color: '#ffd84f' },
-  { type: 'crop', label: 'Crops', color: '#f49b38' },
-  { type: 'fence', label: 'Fence', color: '#9b6a3d' },
-  { type: 'table', label: 'Table', color: '#b98552' },
-  { type: 'campfire', label: 'Campfire', color: '#ff9b35' },
-  { type: 'mailbox', label: 'Mailbox', color: '#ef4f4c' },
-  { type: 'house', label: 'House', color: '#2f85c9' },
+  { type: 'tree', label: '树木', color: '#2f9b57' },
+  { type: 'flower', label: '花丛', color: '#ffd84f' },
+  { type: 'crop', label: '菜地', color: '#f49b38' },
+  { type: 'fence', label: '木栅栏', color: '#9b6a3d' },
+  { type: 'table', label: '圆木桌', color: '#b98552' },
+  { type: 'campfire', label: '篝火', color: '#ff9b35' },
+  { type: 'mailbox', label: '邮箱', color: '#ef4f4c' },
+  { type: 'house', label: '小屋', color: '#2f85c9' },
 ];
 
 function makeMesh(geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], scale: [number, number, number] = [1, 1, 1]) {

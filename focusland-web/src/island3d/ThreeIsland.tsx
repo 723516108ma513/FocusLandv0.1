@@ -17,18 +17,25 @@ export function ThreeIsland({ plantedTrees }: Props) {
   const npcRef = useRef<THREE.Group | null>(null);
   const selectedPrefabRef = useRef<PrefabType>('tree');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [layout, setLayout] = useState<IslandLayout>(() => {
     const saved = window.localStorage.getItem('focusland-island-layout');
-    return saved ? parseLayout(saved) : defaultLayout;
+    if (!saved) return defaultLayout;
+    try {
+      return parseLayout(saved);
+    } catch {
+      return defaultLayout;
+    }
   });
   const [selectedPrefab, setSelectedPrefab] = useState<PrefabType>('tree');
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
-  const [jsonDraft, setJsonDraft] = useState(() => serializeLayout(layout));
+  const [saveMessage, setSaveMessage] = useState('岛屿布局已同步');
   const selectedObject = useMemo(() => layout.objects.find((item) => item.id === selectedObjectId), [layout.objects, selectedObjectId]);
   const soundPlaceholders = useMemo(
     () => [
-      { id: 'waves', label: 'Waves loop', file: 'assets/audio/waves-loop.mp3' },
-      { id: 'wind', label: 'Soft wind', file: 'assets/audio/wind-soft.mp3' },
+      { id: 'waves', label: '海浪环境音', status: '资源待接入' },
+      { id: 'wind', label: '微风环境音', status: '资源待接入' },
     ],
     [],
   );
@@ -96,11 +103,24 @@ export function ThreeIsland({ plantedTrees }: Props) {
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-    function handlePointer(event: PointerEvent) {
+    function handlePointerDown(event: PointerEvent) {
+      if (event.target !== canvasRef.current) return;
+      pointerStartRef.current = { x: event.clientX, y: event.clientY };
+    }
+    function handlePointerUp(event: PointerEvent) {
+      if (event.target !== canvasRef.current || !pointerStartRef.current) return;
+      const deltaX = Math.abs(event.clientX - pointerStartRef.current.x);
+      const deltaY = Math.abs(event.clientY - pointerStartRef.current.y);
+      pointerStartRef.current = null;
+      if (deltaX > 6 || deltaY > 6) return;
       placeFromClientEvent(event);
     }
-    wrapper.addEventListener('pointerdown', handlePointer, { capture: true });
-    return () => wrapper.removeEventListener('pointerdown', handlePointer, { capture: true });
+    wrapper.addEventListener('pointerdown', handlePointerDown);
+    wrapper.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      wrapper.removeEventListener('pointerdown', handlePointerDown);
+      wrapper.removeEventListener('pointerup', handlePointerUp);
+    };
   }, []);
 
   useEffect(() => {
@@ -124,7 +144,6 @@ export function ThreeIsland({ plantedTrees }: Props) {
       layer.add(object);
     });
     sceneApi.current?.setDayNight(layout.dayNight);
-    setJsonDraft(serializeLayout(layout));
     window.localStorage.setItem('focusland-island-layout', serializeLayout(layout));
   }, [layout, selectedObjectId]);
 
@@ -136,12 +155,14 @@ export function ThreeIsland({ plantedTrees }: Props) {
     const next = createPlacedObject(selectedPrefabRef.current, point.x, point.z);
     setLayout((current) => ({ ...current, objects: [...current.objects, next] }));
     setSelectedObjectId(next.id);
+    setSaveMessage(`已放置：${getPrefabLabel(next.type)}`);
   }
 
   function removeSelected() {
     if (!selectedObjectId) return;
     setLayout((current) => ({ ...current, objects: current.objects.filter((item) => item.id !== selectedObjectId) }));
     setSelectedObjectId(null);
+    setSaveMessage('已移除选中装扮');
   }
 
   function placeSelectedAtCenter() {
@@ -149,17 +170,44 @@ export function ThreeIsland({ plantedTrees }: Props) {
     const next = createPlacedObject(selectedPrefab, -1 + offset * 0.5, 0.5 + offset * 0.35);
     setLayout((current) => ({ ...current, objects: [...current.objects, next] }));
     setSelectedObjectId(next.id);
+    setSaveMessage(`已放置：${getPrefabLabel(next.type)}`);
   }
 
   function saveJson() {
     const text = serializeLayout(layout);
-    setJsonDraft(text);
     window.localStorage.setItem('focusland-island-layout', text);
+    setSaveMessage('岛屿布局已保存');
   }
 
-  function loadJson() {
-    setLayout(parseLayout(jsonDraft));
+  function exportBackup() {
+    const blob = new Blob([serializeLayout(layout)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'focusland-island-backup.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setSaveMessage('已导出小岛备份');
+  }
+
+  async function importBackup(file?: File) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setLayout(parseLayout(text));
+      setSelectedObjectId(null);
+      setSaveMessage('已导入小岛备份');
+    } catch {
+      setSaveMessage('导入失败：备份文件不正确');
+    } finally {
+      if (backupInputRef.current) backupInputRef.current.value = '';
+    }
+  }
+
+  function resetLayout() {
+    setLayout(defaultLayout);
     setSelectedObjectId(null);
+    setSaveMessage('已恢复默认小岛');
   }
 
   function selectNearest() {
@@ -171,20 +219,20 @@ export function ThreeIsland({ plantedTrees }: Props) {
     <section className="three-island-shell glass-card">
       <div className="three-toolbar">
         <div>
-          <span className="eyebrow">3D island editor</span>
-          <strong>Low-poly decoration mode</strong>
+          <span className="eyebrow">3D 小岛编辑器</span>
+          <strong>低多边形装扮模式</strong>
         </div>
         <button type="button" onClick={() => setLayout((current) => ({ ...current, dayNight: current.dayNight === 'day' ? 'night' : 'day' }))}>
-          {layout.dayNight === 'day' ? 'Night' : 'Day'}
+          {layout.dayNight === 'day' ? '切到夜晚' : '切到白天'}
         </button>
       </div>
 
       <div className="three-canvas-wrap" ref={wrapperRef}>
         <canvas ref={canvasRef} onDoubleClick={selectNearest} />
         <div className="three-hud">
-          <span>{plantedTrees}/100 trees</span>
-          <span>{layout.objects.length} objects</span>
-          <span>{selectedObject ? selectedObject.type : 'no selection'}</span>
+          <span>{plantedTrees}/100 树位</span>
+          <span>{layout.objects.length} 个装扮</span>
+          <span>{selectedObject ? `已选：${getPrefabLabel(selectedObject.type)}` : '未选中装扮'}</span>
         </div>
       </div>
 
@@ -203,30 +251,40 @@ export function ThreeIsland({ plantedTrees }: Props) {
       </div>
 
       <div className="three-actions">
-        <button type="button" onClick={placeSelectedAtCenter}>Place selected</button>
-        <button type="button" onClick={removeSelected} disabled={!selectedObjectId}>Remove selected</button>
-        <button type="button" onClick={saveJson}>Save JSON</button>
-        <button type="button" onClick={loadJson}>Load JSON</button>
+        <button type="button" onClick={placeSelectedAtCenter}>放置选中</button>
+        <button type="button" onClick={removeSelected} disabled={!selectedObjectId}>移除选中</button>
+        <button type="button" onClick={saveJson}>保存岛屿</button>
+        <button type="button" onClick={resetLayout}>恢复默认</button>
       </div>
 
-      <div className="sound-placeholders" aria-label="Environmental sound placeholders">
+      <p className="three-status">{saveMessage}</p>
+
+      <div className="backup-actions">
+        <button type="button" onClick={exportBackup}>导出备份</button>
+        <button type="button" onClick={() => backupInputRef.current?.click()}>导入备份</button>
+        <input
+          ref={backupInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={(event) => void importBackup(event.target.files?.[0])}
+          aria-label="导入小岛备份"
+        />
+      </div>
+
+      <div className="sound-placeholders" aria-label="环境音效占位">
         {soundPlaceholders.map((sound) => (
           <span key={sound.id}>
             {sound.label}
-            <small>{sound.file}</small>
+            <small>{sound.status}</small>
           </span>
         ))}
       </div>
-
-      <textarea
-        className="layout-json"
-        value={jsonDraft}
-        onChange={(event) => setJsonDraft(event.target.value)}
-        spellCheck={false}
-        aria-label="Island layout JSON"
-      />
     </section>
   );
+}
+
+function getPrefabLabel(type: PrefabType) {
+  return prefabDefinitions.find((prefab) => prefab.type === type)?.label ?? '装扮';
 }
 
 function createNpc() {

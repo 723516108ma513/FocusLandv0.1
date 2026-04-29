@@ -1576,6 +1576,7 @@ textarea {
 
 .three-island-shell {
   padding: 12px;
+  padding-bottom: 92px;
   border-radius: 30px;
   display: grid;
   gap: 12px;
@@ -1684,6 +1685,35 @@ textarea {
   gap: 8px;
 }
 
+.three-status {
+  margin: -2px 0 0;
+  padding: 8px 10px;
+  border-radius: 14px;
+  color: #0d493e;
+  background: rgba(222, 247, 233, 0.82);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.backup-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.backup-actions button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 14px;
+  color: #0e4538;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(222, 247, 233, 0.86));
+  font-weight: 900;
+}
+
+.backup-actions input {
+  display: none;
+}
+
 .sound-placeholders {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1712,9 +1742,39 @@ textarea {
   white-space: nowrap;
 }
 
+.island-data-panel {
+  overflow: hidden;
+  border: 1px solid rgba(42, 120, 98, 0.12);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.island-data-panel summary {
+  min-height: 42px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  color: #244457;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.island-data-panel button {
+  width: calc(100% - 20px);
+  min-height: 38px;
+  margin: 0 10px 10px;
+  border: 0;
+  border-radius: 14px;
+  color: #0e4538;
+  background: rgba(224, 242, 230, 0.92);
+  font-weight: 900;
+}
+
 .layout-json {
   min-height: 150px;
-  margin-top: 0;
+  margin: 0 10px 10px;
+  width: calc(100% - 20px);
   border-radius: 20px;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px;
