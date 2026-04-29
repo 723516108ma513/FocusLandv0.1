@@ -34,6 +34,7 @@ mvn spring-boot:run
 - Light glass panels using `backdrop-filter`, soft borders, and subtle shadows
 - Rounded interactive controls with lucide-react icons
 - Work-first MVP screens: overview, focus timer, tasks, island, and AI companion
+- Island preview + editable island workspace with draggable decorations
 - Responsive layout verified at desktop and mobile sizes
 
 ## Verification

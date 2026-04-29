@@ -25,7 +25,7 @@ import {
   Trees,
   UserRound,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 
 type TaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
 type PlanTab = 'long' | 'week' | 'today';
@@ -56,6 +56,24 @@ type StickyNote = {
   title: string;
   content: string;
   updatedAt: string;
+};
+
+type ShopCategory = 'scene' | 'plant' | 'decor';
+
+type ShopItem = {
+  id: string;
+  category: ShopCategory;
+  name: string;
+  price: number;
+  tag: string;
+  sprite?: string;
+};
+
+type PlacedDecoration = {
+  instanceId: number;
+  itemId: string;
+  x: number;
+  y: number;
 };
 
 type ApiResponse<T> = {
@@ -230,6 +248,7 @@ function App() {
   }
 
   function saveNote(noteType: string, content: string) {
+    if (!content.trim()) return;
     request('/plan/notes', {
       method: 'POST',
       body: JSON.stringify({ noteType, content }),
@@ -241,6 +260,16 @@ function App() {
     setTasks((current) =>
       current.map((task) => (task.taskId === selectedTask?.taskId ? { ...task, status: 'IN_PROGRESS' } : task)),
     );
+  }
+
+  function startTaskPomodoro(taskId: number) {
+    const task = tasks.find((item) => item.taskId === taskId);
+    setSelectedTaskId(taskId);
+    setSecondsLeft(focusSeconds);
+    setIsRunning(true);
+    setTasks((current) => current.map((item) => (item.taskId === taskId ? { ...item, status: 'IN_PROGRESS' } : item)));
+    setActiveTab('island');
+    if (task) setNotice(`已开启番茄钟：${task.title}`);
   }
 
   function startGoalPomodoro(goalTitle: string) {
@@ -322,10 +351,7 @@ function App() {
               onNotebook={setNotebook}
               onSaveNote={saveNote}
               onToggleTask={toggleTask}
-              onStartFocus={(taskId) => {
-                setSelectedTaskId(taskId);
-                setActiveTab('island');
-              }}
+              onStartFocus={startTaskPomodoro}
               newTask={newTask}
               onNewTask={setNewTask}
               onAddTask={addTask}
@@ -515,7 +541,14 @@ function HomeScreen({
       <section className="glass-card app-section">
         <SectionTitle icon={<ClipboardList size={18} />} title="待办" />
         <div className="task-composer">
-          <input value={newTask} onChange={(event) => onNewTask(event.target.value)} placeholder="新增一个今日待办" />
+          <input
+            value={newTask}
+            onChange={(event) => onNewTask(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') onAddTask();
+            }}
+            placeholder="新增一个今日待办"
+          />
           <button type="button" onClick={onAddTask} aria-label="新增待办">
             <Plus size={17} />
           </button>
@@ -756,7 +789,14 @@ function PlanScreen({
       </div>
 
       <section className="goal-composer glass-card">
-        <input value={draftGoal} onChange={(event) => setDraftGoal(event.target.value)} placeholder={`新增${activeGroup.title}`} />
+        <input
+          value={draftGoal}
+          onChange={(event) => setDraftGoal(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') addGoal();
+          }}
+          placeholder={`新增${activeGroup.title}`}
+        />
         <button type="button" onClick={addGoal}>
           <Plus size={17} />
         </button>
@@ -828,8 +868,54 @@ function IslandScreen({
   onFinish: () => void;
 }) {
   const [islandOpen, setIslandOpen] = useState(false);
-  const [shopCategory, setShopCategory] = useState<'scene' | 'plant' | 'decor'>('scene');
+  const [shopCategory, setShopCategory] = useState<ShopCategory>('decor');
   const [equipped, setEquipped] = useState('sun-camp');
+  const [selectedDecorationId, setSelectedDecorationId] = useState<number | null>(1);
+  const [placedDecorations, setPlacedDecorations] = useState<PlacedDecoration[]>([
+    { instanceId: 1, itemId: 'mailbox', x: 35, y: 67 },
+    { instanceId: 2, itemId: 'coffee-table', x: 73, y: 72 },
+    { instanceId: 3, itemId: 'sunflower', x: 18, y: 42 },
+    { instanceId: 4, itemId: 'beach-chair', x: 84, y: 52 },
+  ]);
+  const shopRef = useRef<HTMLElement | null>(null);
+  const selectedDecoration = placedDecorations.find((item) => item.instanceId === selectedDecorationId);
+
+  function openShop(category: ShopCategory) {
+    setShopCategory(category);
+    window.setTimeout(() => shopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+  }
+
+  function placeItem(item: ShopItem) {
+    if (item.category === 'scene') {
+      setEquipped(item.id);
+      return;
+    }
+    const next: PlacedDecoration = {
+      instanceId: Date.now(),
+      itemId: item.id,
+      x: 44 + (placedDecorations.length % 5) * 8,
+      y: 46 + (placedDecorations.length % 4) * 8,
+    };
+    setPlacedDecorations((current) => [...current, next]);
+    setSelectedDecorationId(next.instanceId);
+    setIslandOpen(true);
+  }
+
+  function moveDecoration(instanceId: number, x: number, y: number) {
+    setPlacedDecorations((current) =>
+      current.map((item) =>
+        item.instanceId === instanceId
+          ? { ...item, x: Math.max(6, Math.min(94, x)), y: Math.max(14, Math.min(88, y)) }
+          : item,
+      ),
+    );
+  }
+
+  function removeSelectedDecoration() {
+    if (!selectedDecorationId) return;
+    setPlacedDecorations((current) => current.filter((item) => item.instanceId !== selectedDecorationId));
+    setSelectedDecorationId(null);
+  }
 
   return (
     <section className="page island-page">
@@ -841,20 +927,39 @@ function IslandScreen({
         <span>{plantedTrees}/100</span>
       </div>
 
-      <PixelIsland plantedTrees={plantedTrees} equipped={equipped} onOpen={() => setIslandOpen(true)} />
+      <IslandPreview
+        plantedTrees={plantedTrees}
+        equipped={equipped}
+        placedDecorations={placedDecorations}
+        onOpen={() => setIslandOpen(true)}
+      />
 
       <div className="island-quick-actions">
         <button className="primary-button" type="button" onClick={() => setIslandOpen(true)}>
           <Trees size={18} />
           进入小岛
         </button>
-        <button className="icon-text-button" type="button" onClick={() => setShopCategory('decor')}>
+        <button className="icon-text-button" type="button" onClick={() => openShop('decor')}>
           <Sparkles size={18} />
           装扮商店
         </button>
       </div>
 
       {islandOpen && (
+        <IslandEditor
+          plantedTrees={plantedTrees}
+          equipped={equipped}
+          placedDecorations={placedDecorations}
+          selectedDecorationId={selectedDecorationId}
+          onSelect={setSelectedDecorationId}
+          onMove={moveDecoration}
+          onOpenShop={openShop}
+          onRemove={removeSelectedDecoration}
+          onClose={() => setIslandOpen(false)}
+        />
+      )}
+
+      {false && islandOpen && (
         <section className="island-detail glass-card">
           <div>
             <span className="eyebrow">岛屿状态</span>
@@ -862,7 +967,7 @@ function IslandScreen({
             <p>已解锁 {plantedTrees} 个树位，继续专注可以让岛上的菜地、花田和海岸装饰变得更丰富。</p>
           </div>
           <div className="island-detail-actions">
-            <button type="button" onClick={() => setShopCategory('scene')}>换主题</button>
+            <button type="button" onClick={() => openShop('scene')}>换主题</button>
             <button type="button" onClick={() => setIslandOpen(false)}>收起</button>
           </div>
         </section>
@@ -903,7 +1008,16 @@ function IslandScreen({
         <MiniStat icon={<Leaf size={18} />} label="完成" value={completedPomodoros} />
       </div>
 
-      <IslandShop category={shopCategory} equipped={equipped} onCategory={setShopCategory} onEquip={setEquipped} />
+      <IslandShop
+        shopRef={shopRef}
+        category={shopCategory}
+        equipped={equipped}
+        placedDecorations={placedDecorations}
+        selectedDecoration={selectedDecoration}
+        onCategory={setShopCategory}
+        onPlace={placeItem}
+        onRemove={removeSelectedDecoration}
+      />
     </section>
   );
 }
@@ -943,7 +1057,14 @@ function AiScreen({
       </div>
 
       <div className="chat-composer glass-card">
-        <input value={chatInput} onChange={(event) => onInput(event.target.value)} placeholder="和小专说点什么" />
+        <input
+          value={chatInput}
+          onChange={(event) => onInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') onSend();
+          }}
+          placeholder="和小专说点什么"
+        />
         <button type="button" onClick={onSend} aria-label="发送">
           <Send size={18} />
         </button>
@@ -1019,6 +1140,157 @@ const shopItems = [
   { id: 'beach-chair', category: 'decor', name: '海边躺椅', price: 90, tag: '度假风' },
 ] as const;
 
+function getShopItem(itemId: string) {
+  return shopItems.find((item) => item.id === itemId);
+}
+
+function IslandPreview({
+  plantedTrees,
+  equipped,
+  placedDecorations,
+  onOpen,
+}: {
+  plantedTrees: number;
+  equipped: string;
+  placedDecorations: PlacedDecoration[];
+  onOpen: () => void;
+}) {
+  return (
+    <button className={`island-preview-card island-theme-${equipped}`} type="button" onClick={onOpen}>
+      <div className="preview-sky"><span /><span /></div>
+      <div className="preview-water" />
+      <div className="preview-land">
+        <span className="preview-cabin" />
+        <span className="preview-tent" />
+        <span className="preview-farm" />
+        {placedDecorations.slice(0, 6).map((decoration) => (
+          <DecorationSprite itemId={decoration.itemId} compact key={decoration.instanceId} />
+        ))}
+      </div>
+      <div className="preview-copy">
+        <span>小岛预览</span>
+        <strong>{plantedTrees}/100 树位</strong>
+        <small>点击进入布置</small>
+      </div>
+    </button>
+  );
+}
+
+function IslandEditor({
+  plantedTrees,
+  equipped,
+  placedDecorations,
+  selectedDecorationId,
+  onSelect,
+  onMove,
+  onOpenShop,
+  onRemove,
+  onClose,
+}: {
+  plantedTrees: number;
+  equipped: string;
+  placedDecorations: PlacedDecoration[];
+  selectedDecorationId: number | null;
+  onSelect: (id: number | null) => void;
+  onMove: (id: number, x: number, y: number) => void;
+  onOpenShop: (category: ShopCategory) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const worldRef = useRef<HTMLDivElement | null>(null);
+  const trees = useMemo(
+    () =>
+      Array.from({ length: 100 }, (_, index) => ({
+        id: index,
+        planted: index < plantedTrees,
+        col: index % 10,
+        row: Math.floor(index / 10),
+        type: index % 6,
+      })),
+    [plantedTrees],
+  );
+
+  function dragDecoration(event: ReactPointerEvent<HTMLButtonElement>, decoration: PlacedDecoration) {
+    const world = worldRef.current;
+    if (!world) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    onSelect(decoration.instanceId);
+    const rect = world.getBoundingClientRect();
+
+    function move(pointerEvent: PointerEvent) {
+      onMove(
+        decoration.instanceId,
+        ((pointerEvent.clientX - rect.left) / rect.width) * 100,
+        ((pointerEvent.clientY - rect.top) / rect.height) * 100,
+      );
+    }
+
+    function stop() {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+    }
+
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop, { once: true });
+  }
+
+  return (
+    <section className="island-editor glass-card">
+      <div className="island-editor-head">
+        <div>
+          <span className="eyebrow">岛屿编辑器</span>
+          <strong>拖动装扮调整位置</strong>
+        </div>
+        <button type="button" onClick={onClose}>收起</button>
+      </div>
+      <div className={`island-world island-theme-${equipped}`} ref={worldRef}>
+        <div className="world-sky"><span className="cloud cloud-a" /><span className="cloud cloud-b" /></div>
+        <div className="world-sea" />
+        <div className="world-beach" />
+        <div className="world-fence" />
+        <div className="world-garden">{Array.from({ length: 36 }, (_, index) => <i key={index} />)}</div>
+        <div className="world-cabin"><span /></div>
+        <div className="world-tent"><span /></div>
+        <div className="world-dock" />
+        <div className="world-path path-one" />
+        <div className="world-path path-two" />
+        <div className="world-villager villager-one" />
+        <div className="world-villager villager-two" />
+        {trees.map((tree) => (
+          <span
+            className={`forest-tree type-${tree.type} ${tree.planted ? 'planted' : ''}`}
+            style={{ left: `${4 + tree.col * 8.8 + ((tree.row * 3) % 4)}%`, top: `${13 + tree.row * 6.6}%` }}
+            key={tree.id}
+          />
+        ))}
+        {placedDecorations.map((decoration) => (
+          <button
+            className={`placed-decoration ${selectedDecorationId === decoration.instanceId ? 'selected' : ''}`}
+            style={{ left: `${decoration.x}%`, top: `${decoration.y}%` }}
+            type="button"
+            onPointerDown={(event) => dragDecoration(event, decoration)}
+            onClick={() => onSelect(decoration.instanceId)}
+            key={decoration.instanceId}
+          >
+            <DecorationSprite itemId={decoration.itemId} />
+          </button>
+        ))}
+      </div>
+      <div className="island-editor-tools">
+        <button type="button" onClick={() => onOpenShop('decor')}>添加装饰</button>
+        <button type="button" onClick={() => onOpenShop('plant')}>添加植物</button>
+        <button type="button" onClick={() => onOpenShop('scene')}>切换主题</button>
+        <button type="button" onClick={onRemove} disabled={!selectedDecorationId}>移除选中</button>
+      </div>
+    </section>
+  );
+}
+
+function DecorationSprite({ itemId, compact = false }: { itemId: string; compact?: boolean }) {
+  const item = getShopItem(itemId);
+  return <span className={`decoration-sprite ${compact ? 'compact' : ''} ${item?.id ?? itemId}`} aria-label={item?.name ?? itemId} />;
+}
+
 function PixelIsland({ plantedTrees, equipped, onOpen }: { plantedTrees: number; equipped: string; onOpen: () => void }) {
   const trees = useMemo(
     () =>
@@ -1074,16 +1346,26 @@ function PixelIsland({ plantedTrees, equipped, onOpen }: { plantedTrees: number;
   );
 }
 
+void PixelIsland;
+
 function IslandShop({
+  shopRef,
   category,
   equipped,
+  placedDecorations,
+  selectedDecoration,
   onCategory,
-  onEquip,
+  onPlace,
+  onRemove,
 }: {
-  category: 'scene' | 'plant' | 'decor';
+  shopRef?: RefObject<HTMLElement | null>;
+  category: ShopCategory;
   equipped: string;
-  onCategory: (category: 'scene' | 'plant' | 'decor') => void;
-  onEquip: (id: string) => void;
+  placedDecorations: PlacedDecoration[];
+  selectedDecoration?: PlacedDecoration;
+  onCategory: (category: ShopCategory) => void;
+  onPlace: (item: ShopItem) => void;
+  onRemove: () => void;
 }) {
   const categories = [
     { id: 'scene', label: '主题' },
@@ -1092,7 +1374,7 @@ function IslandShop({
   ] as const;
 
   return (
-    <section className="glass-card app-section island-shop">
+    <section className="glass-card app-section island-shop" ref={shopRef}>
       <SectionTitle icon={<Sparkles size={18} />} title="装扮商店" />
       <div className="shop-tabs">
         {categories.map((item) => (
@@ -1110,13 +1392,23 @@ function IslandShop({
         {shopItems
           .filter((item) => item.category === category)
           .map((item) => (
-            <button className="shop-card" type="button" onClick={() => onEquip(item.id)} key={item.id}>
+            <button className="shop-card" type="button" onClick={() => onPlace(item)} key={item.id}>
               <span className={`shop-preview ${item.id}`} />
               <strong>{item.name}</strong>
               <small>{item.tag}</small>
               <em>{equipped === item.id ? '已装备' : `${item.price} 叶子`}</em>
             </button>
           ))}
+      </div>
+      <div className="shop-selected-tool">
+        <span>
+          {selectedDecoration
+            ? `已选中：${getShopItem(selectedDecoration.itemId)?.name ?? '装扮'}`
+            : `已放置 ${placedDecorations.length} 个装扮，点选后可拖动位置`}
+        </span>
+        <button type="button" onClick={onRemove} disabled={!selectedDecoration}>
+          移除选中
+        </button>
       </div>
     </section>
   );
