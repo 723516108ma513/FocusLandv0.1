@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+target/
+
+# Logs
+*.log
+logs/
+
+# Local env
+*.local
+.env
+.env.*
+
+# Editor and OS files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# QA screenshots generated during local verification
+qa-*.png
+focusland-web/qa-*.png

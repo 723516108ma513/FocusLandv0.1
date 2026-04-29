@@ -1,0 +1,1301 @@
+import {
+  BookOpen,
+  Bot,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  CircleUserRound,
+  ClipboardList,
+  Clock3,
+  Home,
+  Leaf,
+  MessageCircle,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Send,
+  SlidersHorizontal,
+  Sparkles,
+  Sprout,
+  Target,
+  Timer,
+  Trees,
+  UserRound,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+
+type TaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
+type PlanTab = 'long' | 'week' | 'today';
+
+type Task = {
+  taskId: number;
+  title: string;
+  status: TaskStatus;
+  taskDate: string;
+};
+
+type Goal = {
+  goalId?: number;
+  title: string;
+  progress: number;
+  caption: string;
+  pomodoros?: number;
+  targetPomodoros?: number;
+};
+
+type ChatMessage = {
+  from: 'ai' | 'user';
+  text: string;
+};
+
+type StickyNote = {
+  id: number;
+  title: string;
+  content: string;
+  updatedAt: string;
+};
+
+type ApiResponse<T> = {
+  code: number;
+  message: string;
+  data: T;
+};
+
+type ServerUser = {
+  userId: number;
+  nickname: string;
+  aiPartnerName: string;
+  totalFocusMinutes: number;
+  totalPomodoros: number;
+};
+
+const apiBase = '/api';
+const focusSeconds = 25 * 60;
+
+const defaultTasks: Task[] = [
+  { taskId: 1, title: '复习函数极限', status: 'IN_PROGRESS', taskDate: '2026-04-29' },
+  { taskId: 2, title: '整理英语错题', status: 'PENDING', taskDate: '2026-04-29' },
+  { taskId: 3, title: '阅读 30 分钟', status: 'COMPLETED', taskDate: '2026-04-29' },
+];
+
+const goalMap: Record<PlanTab, { title: string; goals: Goal[] }> = {
+  long: {
+    title: '长期目标',
+    goals: [
+      { title: '三个月内完成高数一轮复习', progress: 42, caption: '愿景目标', pomodoros: 18, targetPomodoros: 42 },
+      { title: '建立稳定晚间阅读习惯', progress: 58, caption: '习惯目标', pomodoros: 11, targetPomodoros: 19 },
+      { title: '把专注时长稳定到 45 分钟', progress: 35, caption: '能力目标', pomodoros: 7, targetPomodoros: 20 },
+    ],
+  },
+  week: {
+    title: '周目标',
+    goals: [
+      { title: '本周完成 12 个番茄钟', progress: 67, caption: '本周进度', pomodoros: 8, targetPomodoros: 12 },
+      { title: '英语错题复盘 4 次', progress: 50, caption: '复盘任务', pomodoros: 4, targetPomodoros: 8 },
+      { title: '完成两次深度专注块', progress: 40, caption: '挑战目标', pomodoros: 2, targetPomodoros: 5 },
+    ],
+  },
+  today: {
+    title: '今日目标',
+    goals: [
+      { title: '完成一个 25 分钟番茄钟', progress: 75, caption: '今日核心', pomodoros: 3, targetPomodoros: 4 },
+      { title: '睡前写 3 行记录', progress: 30, caption: '记录本', pomodoros: 1, targetPomodoros: 3 },
+      { title: '整理明天的第一项任务', progress: 20, caption: '收尾动作', pomodoros: 0, targetPomodoros: 2 },
+    ],
+  },
+};
+
+const navItems = [
+  { id: 'home', label: '首页', icon: Home },
+  { id: 'plan', label: '计划', icon: CalendarDays },
+  { id: 'island', label: '小岛', icon: Trees },
+  { id: 'ai', label: '伙伴', icon: MessageCircle },
+  { id: 'me', label: '我的', icon: UserRound },
+] as const;
+
+type TabId = (typeof navItems)[number]['id'];
+
+function App() {
+  const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [userId, setUserId] = useState(1);
+  const [nickname, setNickname] = useState('Focus Pilot');
+  const [partnerName, setPartnerName] = useState('小专');
+  const [tasks, setTasks] = useState<Task[]>(defaultTasks);
+  const [newTask, setNewTask] = useState('');
+  const [selfNote, setSelfNote] = useState('今天不用证明自己很厉害，只要把注意力温柔地带回来。');
+  const [notebook, setNotebook] = useState('番茄钟结束后，记录一下分心出现在哪个时间点。');
+  const [selectedTaskId, setSelectedTaskId] = useState(defaultTasks[0].taskId);
+  const [secondsLeft, setSecondsLeft] = useState(focusSeconds);
+  const [isRunning, setIsRunning] = useState(false);
+  const [completedPomodoros, setCompletedPomodoros] = useState(7);
+  const [focusMinutes, setFocusMinutes] = useState(185);
+  const [isOnline, setIsOnline] = useState(false);
+  const [notice, setNotice] = useState('MVP 功能已就绪');
+  const [activeSheet, setActiveSheet] = useState<string | null>(null);
+  const [chatInput, setChatInput] = useState('');
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
+    { from: 'ai', text: '我在。今天先守住一个 25 分钟，我们不用急着变完美。' },
+  ]);
+
+  const completedTasks = tasks.filter((task) => task.status === 'COMPLETED').length;
+  const progress = tasks.length ? Math.round((completedTasks / tasks.length) * 100) : 0;
+  const selectedTask = tasks.find((task) => task.taskId === selectedTaskId) ?? tasks[0];
+  const plantedTrees = Math.min(100, Math.max(18, Math.floor(focusMinutes / 5)));
+  const timerProgress = 1 - secondsLeft / focusSeconds;
+
+  useEffect(() => {
+    bootstrap();
+  }, []);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((current) => {
+        if (current <= 1) {
+          window.clearInterval(timer);
+          finishPomodoro();
+          return 0;
+        }
+        return current - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isRunning]);
+
+  async function bootstrap() {
+    try {
+      const register = await fetch(`${apiBase}/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: `app-demo-${Date.now()}`,
+          password: 'pass1234',
+          nickname: 'Focus Pilot',
+        }),
+      });
+      const body = (await register.json()) as ApiResponse<{ userId: number; user: ServerUser }>;
+      setUserId(body.data.userId);
+      setNickname(body.data.user.nickname);
+      setPartnerName(body.data.user.aiPartnerName);
+      setFocusMinutes(body.data.user.totalFocusMinutes || 185);
+      setCompletedPomodoros(body.data.user.totalPomodoros || 7);
+      setIsOnline(true);
+    } catch {
+      setIsOnline(false);
+    }
+  }
+
+  async function request<T>(path: string, options: RequestInit = {}) {
+    const response = await fetch(`${apiBase}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-User-Id': String(userId),
+        ...options.headers,
+      },
+    });
+    const body = (await response.json()) as ApiResponse<T>;
+    if (!response.ok || body.code !== 200) throw new Error(body.message);
+    return body.data;
+  }
+
+  function addTask() {
+    const title = newTask.trim();
+    if (!title) return;
+    const task: Task = {
+      taskId: Date.now(),
+      title,
+      status: 'PENDING',
+      taskDate: new Date().toISOString().slice(0, 10),
+    };
+    setTasks((current) => [task, ...current]);
+    setNewTask('');
+    request<Task>('/tasks', {
+      method: 'POST',
+      body: JSON.stringify({ title, level: 'DAILY' }),
+    }).catch(() => setIsOnline(false));
+  }
+
+  function toggleTask(taskId: number) {
+    setTasks((current) =>
+      current.map((task) =>
+        task.taskId === taskId
+          ? { ...task, status: task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED' }
+          : task,
+      ),
+    );
+  }
+
+  function saveNote(noteType: string, content: string) {
+    request('/plan/notes', {
+      method: 'POST',
+      body: JSON.stringify({ noteType, content }),
+    }).catch(() => setIsOnline(false));
+  }
+
+  function startPomodoro() {
+    setIsRunning(true);
+    setTasks((current) =>
+      current.map((task) => (task.taskId === selectedTask?.taskId ? { ...task, status: 'IN_PROGRESS' } : task)),
+    );
+  }
+
+  function startGoalPomodoro(goalTitle: string) {
+    const existingTask = tasks.find((task) => task.title === goalTitle);
+    const nextTaskId = existingTask?.taskId ?? Date.now();
+    setSelectedTaskId(nextTaskId);
+    setSecondsLeft(focusSeconds);
+    setIsRunning(true);
+    setTasks((current) => {
+      if (existingTask) {
+        return current.map((task) => (task.taskId === nextTaskId ? { ...task, status: 'IN_PROGRESS' } : task));
+      }
+      return [
+        {
+          taskId: nextTaskId,
+          title: goalTitle,
+          status: 'IN_PROGRESS',
+          taskDate: new Date().toISOString().slice(0, 10),
+        },
+        ...current,
+      ];
+    });
+    setActiveTab('island');
+    setNotice(`已开启目标番茄钟：${goalTitle}`);
+  }
+
+  function resetPomodoro() {
+    setIsRunning(false);
+    setSecondsLeft(focusSeconds);
+  }
+
+  function finishPomodoro() {
+    setIsRunning(false);
+    setSecondsLeft(focusSeconds);
+    setCompletedPomodoros((current) => current + 1);
+    setFocusMinutes((current) => current + 25);
+    if (selectedTask) {
+      setTasks((current) =>
+        current.map((task) => (task.taskId === selectedTask.taskId ? { ...task, status: 'COMPLETED' } : task)),
+      );
+    }
+  }
+
+  async function sendMessage() {
+    const message = chatInput.trim();
+    if (!message) return;
+    setChatInput('');
+    setChatMessages((current) => [...current, { from: 'user', text: message }]);
+    try {
+      const reply = await request<{ responseText: string }>('/ai/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message }),
+      });
+      setChatMessages((current) => [...current, { from: 'ai', text: reply.responseText }]);
+    } catch {
+      setChatMessages((current) => [
+        ...current,
+        { from: 'ai', text: '我先用本地模式陪你。把事情切小，我们现在就开始。' },
+      ]);
+    }
+  }
+
+  return (
+    <main className="mobile-stage">
+      <section className="phone-shell">
+        <StatusBar online={isOnline} />
+        <div className="screen-content">
+          {activeTab === 'home' && (
+            <HomeScreen
+              nickname={nickname}
+              partnerName={partnerName}
+              progress={progress}
+              tasks={tasks}
+              selfNote={selfNote}
+              notebook={notebook}
+              focusMinutes={focusMinutes}
+              completedPomodoros={completedPomodoros}
+              onSelfNote={setSelfNote}
+              onNotebook={setNotebook}
+              onSaveNote={saveNote}
+              onToggleTask={toggleTask}
+              onStartFocus={(taskId) => {
+                setSelectedTaskId(taskId);
+                setActiveTab('island');
+              }}
+              newTask={newTask}
+              onNewTask={setNewTask}
+              onAddTask={addTask}
+            />
+          )}
+
+          {activeTab === 'plan' && <PlanScreen userId={userId} tasks={tasks} onStartGoalFocus={startGoalPomodoro} />}
+
+          {activeTab === 'island' && (
+            <IslandScreen
+              task={selectedTask}
+              tasks={tasks}
+              secondsLeft={secondsLeft}
+              isRunning={isRunning}
+              timerProgress={timerProgress}
+              plantedTrees={plantedTrees}
+              focusMinutes={focusMinutes}
+              completedPomodoros={completedPomodoros}
+              selectedTaskId={selectedTaskId}
+              onSelectTask={setSelectedTaskId}
+              onStart={startPomodoro}
+              onPause={() => setIsRunning(false)}
+              onReset={resetPomodoro}
+              onFinish={finishPomodoro}
+            />
+          )}
+
+          {activeTab === 'ai' && (
+            <AiScreen
+              partnerName={partnerName}
+              chatInput={chatInput}
+              messages={chatMessages}
+              onInput={setChatInput}
+              onSend={sendMessage}
+            />
+          )}
+
+          {activeTab === 'me' && (
+            <MeScreen
+              nickname={nickname}
+              focusMinutes={focusMinutes}
+              completedPomodoros={completedPomodoros}
+              plantedTrees={plantedTrees}
+              isOnline={isOnline}
+              onOpenSetting={(name) => {
+                setActiveSheet(name);
+                setNotice(`已打开：${name}`);
+              }}
+            />
+          )}
+        </div>
+        <Toast text={notice} />
+        {activeSheet && <ActionSheet title={activeSheet} onClose={() => setActiveSheet(null)} />}
+        <BottomNav activeTab={activeTab} onChange={setActiveTab} />
+      </section>
+    </main>
+  );
+}
+
+function StatusBar({ online }: { online: boolean }) {
+  return (
+    <header className="status-bar">
+      <div>
+        <span className="status-time">9:41</span>
+        <strong>FocusLand</strong>
+      </div>
+      <span className={online ? 'sync-pill online' : 'sync-pill'}>{online ? '已同步' : '本地'}</span>
+    </header>
+  );
+}
+
+function HomeScreen({
+  nickname,
+  partnerName,
+  progress,
+  tasks,
+  selfNote,
+  notebook,
+  focusMinutes,
+  completedPomodoros,
+  onSelfNote,
+  onNotebook,
+  onSaveNote,
+  onToggleTask,
+  onStartFocus,
+  newTask,
+  onNewTask,
+  onAddTask,
+}: {
+  nickname: string;
+  partnerName: string;
+  progress: number;
+  tasks: Task[];
+  selfNote: string;
+  notebook: string;
+  focusMinutes: number;
+  completedPomodoros: number;
+  onSelfNote: (value: string) => void;
+  onNotebook: (value: string) => void;
+  onSaveNote: (noteType: string, content: string) => void;
+  onToggleTask: (taskId: number) => void;
+  onStartFocus: (taskId: number) => void;
+  newTask: string;
+  onNewTask: (value: string) => void;
+  onAddTask: () => void;
+}) {
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [notes, setNotes] = useState<StickyNote[]>([
+    {
+      id: 1,
+      title: '今日便签',
+      content: notebook,
+      updatedAt: '刚刚',
+    },
+    {
+      id: 2,
+      title: '复盘摘记',
+      content: '记录一次走神的触发点，以及下一次如何提前避开。',
+      updatedAt: '昨天',
+    },
+    {
+      id: 3,
+      title: '灵感池',
+      content: '把临时想到的任务先放在这里，不打断当前番茄钟。',
+      updatedAt: '本周',
+    },
+  ]);
+  const [selectedNoteId, setSelectedNoteId] = useState(1);
+  const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? notes[0];
+  const notePreview = selectedNote.content.trim() || '点进来写下今天的想法、复盘和灵感。';
+
+  function selectNote(note: StickyNote) {
+    setSelectedNoteId(note.id);
+    onNotebook(note.content);
+  }
+
+  function updateSelectedNote(content: string) {
+    setNotes((current) =>
+      current.map((note) =>
+        note.id === selectedNote.id
+          ? {
+              ...note,
+              content,
+              updatedAt: '刚刚',
+            }
+          : note,
+      ),
+    );
+    onNotebook(content);
+  }
+
+  function addStickyNote() {
+    const nextNote: StickyNote = {
+      id: Date.now(),
+      title: `便签 ${notes.length + 1}`,
+      content: '',
+      updatedAt: '刚刚',
+    };
+    setNotes((current) => [nextNote, ...current]);
+    setSelectedNoteId(nextNote.id);
+    onNotebook('');
+    setNoteOpen(true);
+  }
+
+  return (
+    <section className="page home-page">
+      <div className="hero-card glass-card">
+        <span className="eyebrow">今日首页</span>
+        <h1>{nickname}，今天把小岛种亮一点。</h1>
+        <p>{partnerName} 会在你走神时轻轻提醒，也会记得你的进步。</p>
+        <div className="daily-progress">
+          <div>
+            <strong>{progress}%</strong>
+            <span>每日进度</span>
+          </div>
+          <div className="progress-track">
+            <span style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="stat-row">
+        <MiniStat icon={<Clock3 size={18} />} label="专注" value={`${focusMinutes}m`} />
+        <MiniStat icon={<Sprout size={18} />} label="番茄" value={completedPomodoros} />
+      </div>
+
+      <section className="glass-card app-section">
+        <SectionTitle icon={<ClipboardList size={18} />} title="待办" />
+        <div className="task-composer">
+          <input value={newTask} onChange={(event) => onNewTask(event.target.value)} placeholder="新增一个今日待办" />
+          <button type="button" onClick={onAddTask} aria-label="新增待办">
+            <Plus size={17} />
+          </button>
+        </div>
+        <div className="todo-list">
+          {tasks.map((task) => (
+            <article className="todo-item" key={task.taskId}>
+              <button
+                className={`round-check ${task.status === 'COMPLETED' ? 'done' : ''}`}
+                onClick={() => onToggleTask(task.taskId)}
+                type="button"
+                aria-label={`切换 ${task.title}`}
+              >
+                {task.status === 'COMPLETED' && <Check size={14} />}
+              </button>
+              <div>
+                <strong>{task.title}</strong>
+                <span>{task.status === 'COMPLETED' ? '已完成' : task.status === 'IN_PROGRESS' ? '进行中' : '待开始'}</span>
+              </div>
+              <button className="soft-icon" type="button" onClick={() => onStartFocus(task.taskId)} aria-label="开始专注">
+                <Play size={15} />
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="glass-card app-section">
+        <SectionTitle icon={<Sparkles size={18} />} title="写给自己的话" />
+        <textarea
+          value={selfNote}
+          onChange={(event) => onSelfNote(event.target.value)}
+          onBlur={() => onSaveNote('SELF_NOTE', selfNote)}
+          rows={3}
+        />
+      </section>
+
+      <section className="glass-card app-section">
+        <div className="section-title">
+          <div>
+            <BookOpen size={18} />
+            <strong>记录本</strong>
+          </div>
+          <button className="section-icon-button" type="button" onClick={addStickyNote} aria-label="新增便签">
+            <Plus size={16} />
+          </button>
+        </div>
+        <button className="sticky-note-entry" type="button" onClick={() => setNoteOpen(true)}>
+          <span>{selectedNote.title}</span>
+          <strong>{notePreview}</strong>
+          <small>{selectedNote.updatedAt} · 点击进入编辑</small>
+        </button>
+        {noteOpen && (
+          <div className="sticky-note-editor">
+            <div className="sticky-note-toolbar">
+              <strong>{selectedNote.title}</strong>
+              <button
+                type="button"
+                onClick={() => {
+                  onSaveNote('NOTEBOOK', selectedNote.content);
+                  setNoteOpen(false);
+                }}
+              >
+                完成
+              </button>
+            </div>
+            <div className="sticky-note-list" aria-label="选择便签">
+              {notes.map((note) => (
+                <button
+                  className={note.id === selectedNote.id ? 'active' : ''}
+                  type="button"
+                  onClick={() => selectNote(note)}
+                  key={note.id}
+                >
+                  <strong>{note.title}</strong>
+                  <span>{note.content.trim() || '空白便签'}</span>
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={selectedNote.content}
+              onChange={(event) => updateSelectedNote(event.target.value)}
+              onBlur={() => onSaveNote('NOTEBOOK', selectedNote.content)}
+              placeholder="写下今天的灵感、复盘、待整理的想法..."
+              rows={8}
+              autoFocus
+            />
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}
+
+function PlanScreen({
+  userId,
+  tasks,
+  onStartGoalFocus,
+}: {
+  userId: number;
+  tasks: Task[];
+  onStartGoalFocus: (goalTitle: string) => void;
+}) {
+  const [planTab, setPlanTab] = useState<PlanTab>('long');
+  const [selectedDay, setSelectedDay] = useState(2);
+  const [calendarExpanded, setCalendarExpanded] = useState(true);
+  const [pomoEdits, setPomoEdits] = useState<Record<string, number>>({});
+  const [draftGoal, setDraftGoal] = useState('');
+  const [customGoals, setCustomGoals] = useState<Record<PlanTab, Goal[]>>({ long: [], week: [], today: [] });
+  const calendarDays = ['一', '二', '三', '四', '五', '六', '日'];
+  const dayRecords = useMemo(() => {
+    const todayCompleted = tasks.filter((task) => task.status === 'COMPLETED').map((task) => task.title);
+    return [
+      { date: 27, pomodoros: 2, minutes: 50, completed: ['整理周目标', '阅读 20 分钟'] },
+      { date: 28, pomodoros: 3, minutes: 75, completed: ['英语错题复盘', '完成一轮番茄钟', '写复盘便签'] },
+      {
+        date: 29,
+        pomodoros: Math.max(1, todayCompleted.length + 1),
+        minutes: Math.max(25, todayCompleted.length * 25),
+        completed: todayCompleted.length ? todayCompleted : ['暂无已完成任务，先完成一个待办吧'],
+      },
+      { date: 30, pomodoros: 1, minutes: 25, completed: ['制定明日计划'] },
+      { date: 1, pomodoros: 4, minutes: 100, completed: ['长期目标拆解', '深度专注两轮', '复习函数极限'] },
+      { date: 2, pomodoros: 0, minutes: 0, completed: ['还没有记录'] },
+      { date: 3, pomodoros: 0, minutes: 0, completed: ['还没有记录'] },
+    ];
+  }, [tasks]);
+  const selectedRecord = dayRecords[selectedDay];
+  const activeGroup = goalMap[planTab];
+  const visibleGoals = [
+    ...activeGroup.goals,
+    ...customGoals[planTab],
+  ].map((goal) => {
+    const target = goal.targetPomodoros ?? 4;
+    const edited = pomoEdits[goal.title] ?? goal.pomodoros ?? 0;
+    return {
+      ...goal,
+      pomodoros: edited,
+      targetPomodoros: target,
+      progress: Math.min(100, Math.round((edited / target) * 100)),
+    };
+  });
+
+  function goalLevel(tab: PlanTab) {
+    if (tab === 'long') return 'LONG_TERM';
+    if (tab === 'week') return 'WEEKLY';
+    return 'DAILY';
+  }
+
+  async function addGoal() {
+    const title = draftGoal.trim();
+    if (!title) return;
+    const optimistic: Goal = {
+      title,
+      progress: 0,
+      caption: planTab === 'long' ? '新增长期' : planTab === 'week' ? '新增本周' : '新增今日',
+      pomodoros: 0,
+      targetPomodoros: planTab === 'today' ? 3 : planTab === 'week' ? 12 : 30,
+    };
+    setCustomGoals((current) => ({ ...current, [planTab]: [optimistic, ...current[planTab]] }));
+    setDraftGoal('');
+    try {
+      const response = await fetch('/api/plan/goals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-Id': String(userId) },
+        body: JSON.stringify({ level: goalLevel(planTab), title, progress: 0 }),
+      });
+      const body = (await response.json()) as ApiResponse<Goal>;
+      if (body.data?.goalId) {
+        setCustomGoals((current) => ({
+          ...current,
+          [planTab]: current[planTab].map((goal) => (goal.title === title ? { ...goal, goalId: body.data.goalId } : goal)),
+        }));
+      }
+    } catch {
+      // Local optimistic goal remains available in demo mode.
+    }
+  }
+
+  return (
+    <section className="page">
+      <div className="page-heading">
+        <span className="eyebrow">计划</span>
+        <h2>目标和打卡</h2>
+      </div>
+
+      <section className="glass-card calendar-card">
+        <div className="calendar-title">
+          <strong>4 月</strong>
+          <button className="calendar-toggle" type="button" onClick={() => setCalendarExpanded((value) => !value)}>
+            {calendarExpanded ? '收起' : '展开'}
+            {calendarExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+        </div>
+        <div className={`calendar-grid ${calendarExpanded ? 'expanded' : 'collapsed'}`}>
+          {calendarDays.map((day, index) => (
+            <button className={selectedDay === index ? 'active' : ''} type="button" key={day} onClick={() => setSelectedDay(index)}>
+              <span>{day}</span>
+              <strong>{dayRecords[index].date}</strong>
+              <i style={{ height: `${Math.max(8, dayRecords[index].pomodoros * 12)}%` }} />
+              <small>{dayRecords[index].pomodoros}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="glass-card day-review-card">
+        <div className="day-review-head">
+          <div>
+            <span className="eyebrow">4 月 {selectedRecord.date} 日</span>
+            <strong>当天完成</strong>
+          </div>
+          <div>
+            <b>{selectedRecord.pomodoros}</b>
+            <span>番茄钟</span>
+          </div>
+        </div>
+        <div className="day-task-list">
+          {selectedRecord.completed.map((item) => (
+            <span key={item}>
+              <Check size={13} />
+              {item}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <div className="plan-segment glass-card">
+        <button className={planTab === 'long' ? 'active' : ''} type="button" onClick={() => setPlanTab('long')}>
+          长期
+        </button>
+        <button className={planTab === 'week' ? 'active' : ''} type="button" onClick={() => setPlanTab('week')}>
+          本周
+        </button>
+        <button className={planTab === 'today' ? 'active' : ''} type="button" onClick={() => setPlanTab('today')}>
+          今日
+        </button>
+      </div>
+
+      <section className="goal-composer glass-card">
+        <input value={draftGoal} onChange={(event) => setDraftGoal(event.target.value)} placeholder={`新增${activeGroup.title}`} />
+        <button type="button" onClick={addGoal}>
+          <Plus size={17} />
+        </button>
+      </section>
+
+      <GoalGroup
+        title={activeGroup.title}
+        goals={visibleGoals}
+        onPomodoroChange={(goal, value) => {
+          setPomoEdits((current) => ({ ...current, [goal.title]: value }));
+          const nextProgress = Math.min(100, Math.round((value / (goal.targetPomodoros ?? 4)) * 100));
+          if (goal.goalId) {
+            fetch(`/api/plan/goals/${goal.goalId}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', 'X-User-Id': String(userId) },
+              body: JSON.stringify({ progress: nextProgress, completed: nextProgress >= 100 }),
+            }).catch(() => undefined);
+          }
+        }}
+        onGoalClick={(goal) => {
+          const target = goal.targetPomodoros ?? 4;
+          const nextPomodoros = Math.min(target, (goal.pomodoros ?? 0) + 1);
+          const nextProgress = Math.min(100, Math.round((nextPomodoros / target) * 100));
+          setPomoEdits((current) => ({ ...current, [goal.title]: nextPomodoros }));
+          if (goal.goalId) {
+            fetch(`/api/plan/goals/${goal.goalId}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', 'X-User-Id': String(userId) },
+              body: JSON.stringify({ progress: nextProgress, completed: nextProgress >= 100 }),
+            }).catch(() => undefined);
+          }
+        }}
+        onStartGoalFocus={(goal) => onStartGoalFocus(goal.title)}
+      />
+
+    </section>
+  );
+}
+
+function IslandScreen({
+  task,
+  tasks,
+  secondsLeft,
+  isRunning,
+  timerProgress,
+  plantedTrees,
+  focusMinutes,
+  completedPomodoros,
+  selectedTaskId,
+  onSelectTask,
+  onStart,
+  onPause,
+  onReset,
+  onFinish,
+}: {
+  task?: Task;
+  tasks: Task[];
+  secondsLeft: number;
+  isRunning: boolean;
+  timerProgress: number;
+  plantedTrees: number;
+  focusMinutes: number;
+  completedPomodoros: number;
+  selectedTaskId: number;
+  onSelectTask: (taskId: number) => void;
+  onStart: () => void;
+  onPause: () => void;
+  onReset: () => void;
+  onFinish: () => void;
+}) {
+  const [islandOpen, setIslandOpen] = useState(false);
+  const [shopCategory, setShopCategory] = useState<'scene' | 'plant' | 'decor'>('scene');
+  const [equipped, setEquipped] = useState('sun-camp');
+
+  return (
+    <section className="page island-page">
+      <div className="island-header">
+        <div>
+          <span className="eyebrow">你的小岛屿</span>
+          <h2>像 Forest 一样，专注就会长出森林。</h2>
+        </div>
+        <span>{plantedTrees}/100</span>
+      </div>
+
+      <PixelIsland plantedTrees={plantedTrees} equipped={equipped} onOpen={() => setIslandOpen(true)} />
+
+      <div className="island-quick-actions">
+        <button className="primary-button" type="button" onClick={() => setIslandOpen(true)}>
+          <Trees size={18} />
+          进入小岛
+        </button>
+        <button className="icon-text-button" type="button" onClick={() => setShopCategory('decor')}>
+          <Sparkles size={18} />
+          装扮商店
+        </button>
+      </div>
+
+      {islandOpen && (
+        <section className="island-detail glass-card">
+          <div>
+            <span className="eyebrow">岛屿状态</span>
+            <strong>{equipped === 'sun-camp' ? '向日葵露营地' : equipped === 'blue-cabin' ? '海岸蓝屋' : '暖光菜园'}</strong>
+            <p>已解锁 {plantedTrees} 个树位，继续专注可以让岛上的菜地、花田和海岸装饰变得更丰富。</p>
+          </div>
+          <div className="island-detail-actions">
+            <button type="button" onClick={() => setShopCategory('scene')}>换主题</button>
+            <button type="button" onClick={() => setIslandOpen(false)}>收起</button>
+          </div>
+        </section>
+      )}
+
+      <section className="timer-card glass-card">
+        <div className="timer-copy">
+          <span>当前番茄钟</span>
+          <strong>{formatSeconds(secondsLeft)}</strong>
+          <p>{task?.title ?? '自由专注'}</p>
+        </div>
+        <div className="timer-bar">
+          <span style={{ width: `${Math.round(timerProgress * 100)}%` }} />
+        </div>
+        <select value={selectedTaskId} onChange={(event) => onSelectTask(Number(event.target.value))}>
+          {tasks.map((item) => (
+            <option value={item.taskId} key={item.taskId}>
+              {item.title}
+            </option>
+          ))}
+        </select>
+        <div className="timer-actions">
+          <button className="primary-button" type="button" onClick={isRunning ? onPause : onStart}>
+            {isRunning ? <Pause size={18} /> : <Play size={18} />}
+            {isRunning ? '暂停' : '开始'}
+          </button>
+          <button className="icon-action" type="button" onClick={onReset} aria-label="重置计时">
+            <RotateCcw size={18} />
+          </button>
+          <button className="icon-action" type="button" onClick={onFinish} aria-label="完成番茄钟">
+            <Check size={18} />
+          </button>
+        </div>
+      </section>
+
+      <div className="stat-row">
+        <MiniStat icon={<Timer size={18} />} label="累计" value={`${focusMinutes}m`} />
+        <MiniStat icon={<Leaf size={18} />} label="完成" value={completedPomodoros} />
+      </div>
+
+      <IslandShop category={shopCategory} equipped={equipped} onCategory={setShopCategory} onEquip={setEquipped} />
+    </section>
+  );
+}
+
+function AiScreen({
+  partnerName,
+  chatInput,
+  messages,
+  onInput,
+  onSend,
+}: {
+  partnerName: string;
+  chatInput: string;
+  messages: ChatMessage[];
+  onInput: (value: string) => void;
+  onSend: () => void;
+}) {
+  return (
+    <section className="page ai-page">
+      <div className="partner-card glass-card">
+        <div className="partner-avatar">
+          <Bot size={32} />
+        </div>
+        <div>
+          <span className="eyebrow">你的 AI 伙伴</span>
+          <h2>{partnerName}</h2>
+          <p>温和、理性、少打扰。会记住你的节奏。</p>
+        </div>
+      </div>
+
+      <div className="chat-feed">
+        {messages.map((message, index) => (
+          <div className={`chat-bubble ${message.from}`} key={`${message.from}-${index}`}>
+            {message.text}
+          </div>
+        ))}
+      </div>
+
+      <div className="chat-composer glass-card">
+        <input value={chatInput} onChange={(event) => onInput(event.target.value)} placeholder="和小专说点什么" />
+        <button type="button" onClick={onSend} aria-label="发送">
+          <Send size={18} />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function MeScreen({
+  nickname,
+  focusMinutes,
+  completedPomodoros,
+  plantedTrees,
+  isOnline,
+  onOpenSetting,
+}: {
+  nickname: string;
+  focusMinutes: number;
+  completedPomodoros: number;
+  plantedTrees: number;
+  isOnline: boolean;
+  onOpenSetting: (name: string) => void;
+}) {
+  return (
+    <section className="page">
+      <div className="profile-card glass-card">
+        <div className="profile-avatar">
+          <CircleUserRound size={34} />
+        </div>
+        <div>
+          <span className="eyebrow">我的</span>
+          <h2>{nickname}</h2>
+          <p>{isOnline ? '后端同步中' : '本地演示模式'}</p>
+        </div>
+      </div>
+
+      <div className="profile-grid">
+        <MiniStat icon={<Clock3 size={18} />} label="专注分钟" value={focusMinutes} />
+        <MiniStat icon={<Timer size={18} />} label="番茄钟" value={completedPomodoros} />
+        <MiniStat icon={<Sprout size={18} />} label="树木" value={plantedTrees} />
+      </div>
+
+      <section className="glass-card app-section">
+        <SectionTitle icon={<Target size={18} />} title="偏好设置" />
+        <div className="settings-list">
+          <button type="button" onClick={() => onOpenSetting('AI 伙伴性格')}>
+            AI 伙伴性格
+            <ChevronRight size={17} />
+          </button>
+          <button type="button" onClick={() => onOpenSetting('专注提醒强度')}>
+            专注提醒强度
+            <ChevronRight size={17} />
+          </button>
+          <button type="button" onClick={() => onOpenSetting('小岛装饰背包')}>
+            小岛装饰背包
+            <ChevronRight size={17} />
+          </button>
+        </div>
+      </section>
+    </section>
+  );
+}
+
+const shopItems = [
+  { id: 'sun-camp', category: 'scene', name: '向日葵露营地', price: 120, tag: '海边帐篷' },
+  { id: 'blue-cabin', category: 'scene', name: '海岸蓝屋', price: 160, tag: '小屋码头' },
+  { id: 'gold-farm', category: 'scene', name: '暖光菜园', price: 140, tag: '南瓜花田' },
+  { id: 'cedar', category: 'plant', name: '雪松树苗', price: 40, tag: '森林感' },
+  { id: 'sunflower', category: 'plant', name: '向日葵丛', price: 55, tag: '高饱和' },
+  { id: 'pumpkin', category: 'plant', name: '南瓜地块', price: 70, tag: '秋日感' },
+  { id: 'mailbox', category: 'decor', name: '红色邮箱', price: 45, tag: '入口装饰' },
+  { id: 'coffee-table', category: 'decor', name: '木桩咖啡桌', price: 80, tag: '露营角' },
+  { id: 'beach-chair', category: 'decor', name: '海边躺椅', price: 90, tag: '度假风' },
+] as const;
+
+function PixelIsland({ plantedTrees, equipped, onOpen }: { plantedTrees: number; equipped: string; onOpen: () => void }) {
+  const trees = useMemo(
+    () =>
+      Array.from({ length: 100 }, (_, index) => ({
+        id: index,
+        planted: index < plantedTrees,
+        col: index % 10,
+        row: Math.floor(index / 10),
+        type: index % 6,
+      })),
+    [plantedTrees],
+  );
+
+  return (
+    <button className={`forest-scene glass-card island-theme-${equipped}`} type="button" onClick={onOpen}>
+      <div className="scene-sky">
+        <span className="cloud cloud-a" />
+        <span className="cloud cloud-b" />
+      </div>
+      <div className="scene-sea" />
+      <div className="scene-beach" />
+      <div className="forest-shadow" />
+      <div className="cozy-island">
+        <div className="island-cliff" />
+        <div className="island-grass">
+          <div className="farm-patch">
+            {Array.from({ length: 24 }, (_, index) => (
+              <i key={index} />
+            ))}
+          </div>
+          <div className="camp-tent"><span /></div>
+          <div className="watch-cabin"><span /></div>
+          <div className="red-mailbox" />
+          <div className="dock-plane" />
+          <div className="cozy-path path-a" />
+          <div className="cozy-path path-b" />
+          <div className="villager villager-a" />
+          <div className="villager villager-b" />
+          {trees.map((tree) => (
+            <span
+              className={`forest-tree type-${tree.type} ${tree.planted ? 'planted' : ''}`}
+              style={{
+                left: `${5 + tree.col * 8.9 + ((tree.row * 3) % 4)}%`,
+                top: `${8 + tree.row * 7.2 + ((tree.col * 2) % 3)}%`,
+              }}
+              key={tree.id}
+            />
+          ))}
+        </div>
+      </div>
+      <span className="island-enter-badge">点击进入</span>
+    </button>
+  );
+}
+
+function IslandShop({
+  category,
+  equipped,
+  onCategory,
+  onEquip,
+}: {
+  category: 'scene' | 'plant' | 'decor';
+  equipped: string;
+  onCategory: (category: 'scene' | 'plant' | 'decor') => void;
+  onEquip: (id: string) => void;
+}) {
+  const categories = [
+    { id: 'scene', label: '主题' },
+    { id: 'plant', label: '植物' },
+    { id: 'decor', label: '装饰' },
+  ] as const;
+
+  return (
+    <section className="glass-card app-section island-shop">
+      <SectionTitle icon={<Sparkles size={18} />} title="装扮商店" />
+      <div className="shop-tabs">
+        {categories.map((item) => (
+          <button
+            className={category === item.id ? 'active' : ''}
+            type="button"
+            onClick={() => onCategory(item.id)}
+            key={item.id}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="shop-grid">
+        {shopItems
+          .filter((item) => item.category === category)
+          .map((item) => (
+            <button className="shop-card" type="button" onClick={() => onEquip(item.id)} key={item.id}>
+              <span className={`shop-preview ${item.id}`} />
+              <strong>{item.name}</strong>
+              <small>{item.tag}</small>
+              <em>{equipped === item.id ? '已装备' : `${item.price} 叶子`}</em>
+            </button>
+          ))}
+      </div>
+    </section>
+  );
+}
+
+function GoalGroup({
+  title,
+  goals,
+  onGoalClick,
+  onPomodoroChange,
+  onStartGoalFocus,
+}: {
+  title: string;
+  goals: Goal[];
+  onGoalClick?: (goal: Goal) => void;
+  onPomodoroChange?: (goal: Goal, value: number) => void;
+  onStartGoalFocus?: (goal: Goal) => void;
+}) {
+  const [dragStart, setDragStart] = useState<{ title: string; x: number } | null>(null);
+  const [dragOffset, setDragOffset] = useState<Record<string, number>>({});
+  const [openGoal, setOpenGoal] = useState<string | null>(null);
+
+  function startDrag(goal: Goal, clientX: number) {
+    setDragStart({ title: goal.title, x: clientX });
+    setDragOffset((current) => ({ ...current, [goal.title]: openGoal === goal.title ? -104 : 0 }));
+  }
+
+  function moveDrag(goal: Goal, clientX: number) {
+    if (dragStart?.title !== goal.title) return;
+    const base = openGoal === goal.title ? -104 : 0;
+    const next = Math.min(0, Math.max(-126, base + clientX - dragStart.x));
+    setDragOffset((current) => ({ ...current, [goal.title]: next }));
+  }
+
+  function endDrag(goal: Goal) {
+    const nextOpen = (dragOffset[goal.title] ?? 0) < -54;
+    setOpenGoal(nextOpen ? goal.title : null);
+    setDragOffset((current) => ({ ...current, [goal.title]: nextOpen ? -104 : 0 }));
+    setDragStart(null);
+  }
+
+  return (
+    <section className="glass-card app-section">
+      <SectionTitle icon={<Target size={18} />} title={title} />
+      <div className="goal-list">
+        {goals.map((goal) => (
+          <article className={`goal-item ${openGoal === goal.title ? 'revealed' : ''}`} key={goal.title}>
+            <div className="goal-actions" aria-hidden={openGoal !== goal.title}>
+              <button type="button" onClick={() => onGoalClick?.(goal)}>
+                进度
+              </button>
+              <button type="button" onClick={() => onStartGoalFocus?.(goal)}>
+                开始
+              </button>
+              <button
+                type="button"
+                onClick={() => onPomodoroChange?.(goal, goal.targetPomodoros ?? 4)}
+              >
+                完成
+              </button>
+            </div>
+            <div
+              className="goal-surface"
+              style={{ transform: `translateX(${dragOffset[goal.title] ?? (openGoal === goal.title ? -104 : 0)}px)` }}
+              onPointerDown={(event) => startDrag(goal, event.clientX)}
+              onPointerMove={(event) => moveDrag(goal, event.clientX)}
+              onPointerUp={() => endDrag(goal)}
+              onPointerCancel={() => endDrag(goal)}
+            >
+              <button className="goal-main" type="button" onClick={() => onGoalClick?.(goal)}>
+                <span>{goal.caption}</span>
+                <strong>{goal.title}</strong>
+                <div className="goal-progress">
+                  <span style={{ width: `${goal.progress}%` }} />
+                </div>
+              </button>
+              <div className="goal-pomo-control">
+                <div>
+                  <strong>{goal.pomodoros ?? 0}</strong>
+                  <span>/{goal.targetPomodoros ?? 4}</span>
+                </div>
+                <input
+                  aria-label={`${goal.title} 已完成番茄钟`}
+                  type="range"
+                  min="0"
+                  max={goal.targetPomodoros ?? 4}
+                  value={goal.pomodoros ?? 0}
+                  onChange={(event) => onPomodoroChange?.(goal, Number(event.target.value))}
+                />
+                <small>
+                  <SlidersHorizontal size={12} />
+                  左滑设置
+                </small>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Toast({ text }: { text: string }) {
+  return <div className="toast">{text}</div>;
+}
+
+function ActionSheet({ title, onClose }: { title: string; onClose: () => void }) {
+  const [selected, setSelected] = useState('平衡');
+  return (
+    <div className="sheet-backdrop" role="dialog" aria-modal="true">
+      <section className="action-sheet glass-card">
+        <div className="sheet-handle" />
+        <strong>{title}</strong>
+        <p>
+          这里是 {title} 的 MVP 设置面板。当前版本先支持本地预览，后续会同步到后端用户偏好。
+        </p>
+        <div className="sheet-options">
+          {['轻柔', '平衡', '严格'].map((item) => (
+            <button className={selected === item ? 'selected' : ''} type="button" onClick={() => setSelected(item)} key={item}>
+              {item}
+            </button>
+          ))}
+        </div>
+        <button className="primary-button" type="button" onClick={onClose}>
+          完成
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function BottomNav({ activeTab, onChange }: { activeTab: TabId; onChange: (tab: TabId) => void }) {
+  return (
+    <nav className="bottom-nav">
+      {navItems.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            className={`${activeTab === item.id ? 'active' : ''} ${item.id === 'island' ? 'island-tab' : ''}`}
+            type="button"
+            onClick={() => onChange(item.id)}
+            key={item.id}
+          >
+            <span>
+              <Icon size={item.id === 'island' ? 24 : 20} />
+            </span>
+            <small>{item.label}</small>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function MiniStat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
+  return (
+    <div className="mini-stat glass-card">
+      {icon}
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
+  return (
+    <div className="section-title">
+      <div>
+        {icon}
+        <strong>{title}</strong>
+      </div>
+    </div>
+  );
+}
+
+function formatSeconds(total: number) {
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export default App;
