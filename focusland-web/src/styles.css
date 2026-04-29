@@ -1563,6 +1563,136 @@ textarea {
   margin-top: 12px;
 }
 
+.island-editor-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.island-editor-panel > .island-editor-head {
+  margin-bottom: 0;
+  padding: 12px 14px;
+  border-radius: 24px;
+}
+
+.three-island-shell {
+  padding: 12px;
+  border-radius: 30px;
+  display: grid;
+  gap: 12px;
+}
+
+.three-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.three-toolbar strong {
+  display: block;
+  margin-top: 2px;
+  color: #102033;
+  font-size: 18px;
+}
+
+.three-toolbar button,
+.three-actions button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 12px;
+  color: #0e4538;
+  background: rgba(224, 242, 230, 0.92);
+  font-weight: 900;
+}
+
+.three-actions button:disabled {
+  opacity: 0.42;
+}
+
+.three-canvas-wrap {
+  position: relative;
+  height: 430px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #9bdcff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.72), 0 18px 34px rgba(21, 92, 105, 0.18);
+}
+
+.three-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+.three-hud {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  pointer-events: none;
+}
+
+.three-hud span {
+  padding: 7px 10px;
+  border-radius: 999px;
+  color: #0c3b34;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.prefab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.prefab-bar button {
+  min-height: 58px;
+  border: 0;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  color: #34465a;
+  background: rgba(246, 251, 248, 0.86);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.prefab-bar button.active {
+  color: #073427;
+  background: linear-gradient(135deg, #b8f56f, #5ee7d2);
+  box-shadow: 0 10px 18px rgba(18, 148, 112, 0.16);
+}
+
+.prefab-bar i {
+  width: 18px;
+  height: 18px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.three-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.layout-json {
+  min-height: 150px;
+  margin-top: 0;
+  border-radius: 20px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .forest-scene:active {
   transform: scale(0.985);
 }

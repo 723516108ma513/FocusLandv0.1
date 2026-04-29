@@ -14,8 +14,8 @@ focusland-web/      React + Vite 前端 App
 - 首页：每日进度、待办、写给自己的话、多条便签记录本。
 - 计划：长期目标、本周目标、今日目标、日历完成记录、目标左滑操作。
 - 番茄钟：开始、暂停、重置、完成，并与待办和目标联动。
-- 小岛：外层预览图，点击进入岛屿编辑器。
-- 装扮系统：商店选择主题、植物、装饰；装扮可以放到岛上并拖动调整位置。
+- 小岛：外层预览图，点击进入 Three.js 低多边形 3D 岛屿编辑器。
+- 3D 装扮系统：Orbit/Zoom 相机、prefab 放置、删除选中对象、昼夜切换、JSON 保存/加载。
 - AI 伙伴：基础聊天陪伴与专注提醒演示。
 - 我的：用户数据、偏好设置入口。
 
@@ -69,6 +69,7 @@ mvn test
 ## 技术栈
 
 - Frontend: React, TypeScript, Vite, lucide-react
+- 3D Engine: Three.js, OrbitControls, low-poly mesh factory
 - Backend: Spring Boot 3.2, Spring Data JPA, H2
 - Design: Apple-like glass UI, rounded controls, mobile-first app shell
 

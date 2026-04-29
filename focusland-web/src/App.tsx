@@ -26,6 +26,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { ThreeIsland } from './island3d/ThreeIsland';
 
 type TaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
 type PlanTab = 'long' | 'week' | 'today';
@@ -911,6 +912,8 @@ function IslandScreen({
     );
   }
 
+  void moveDecoration;
+
   function removeSelectedDecoration() {
     if (!selectedDecorationId) return;
     setPlacedDecorations((current) => current.filter((item) => item.instanceId !== selectedDecorationId));
@@ -946,17 +949,16 @@ function IslandScreen({
       </div>
 
       {islandOpen && (
-        <IslandEditor
-          plantedTrees={plantedTrees}
-          equipped={equipped}
-          placedDecorations={placedDecorations}
-          selectedDecorationId={selectedDecorationId}
-          onSelect={setSelectedDecorationId}
-          onMove={moveDecoration}
-          onOpenShop={openShop}
-          onRemove={removeSelectedDecoration}
-          onClose={() => setIslandOpen(false)}
-        />
+        <section className="island-editor-panel">
+          <div className="island-editor-head glass-card">
+            <div>
+              <span className="eyebrow">3D 小岛</span>
+              <strong>点击地面放置，拖动视角查看</strong>
+            </div>
+            <button type="button" onClick={() => setIslandOpen(false)}>收起</button>
+          </div>
+          <ThreeIsland plantedTrees={plantedTrees} />
+        </section>
       )}
 
       {false && islandOpen && (
@@ -1143,6 +1145,8 @@ const shopItems = [
 function getShopItem(itemId: string) {
   return shopItems.find((item) => item.id === itemId);
 }
+
+void IslandEditor;
 
 function IslandPreview({
   plantedTrees,
