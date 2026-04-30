@@ -3252,6 +3252,448 @@ textarea {
   margin-top: -2px;
 }
 
+/* Premium visual refresh: softer system surfaces, calmer colors, and a more spatial island. */
+.mobile-stage {
+  background:
+    linear-gradient(135deg, #f8fbff 0%, #eef8f4 38%, #eaf3ff 72%, #f7fbf4 100%);
+}
+
+.phone-shell {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(247, 251, 249, 0.74)),
+    linear-gradient(145deg, rgba(228, 246, 238, 0.86), rgba(236, 244, 255, 0.72));
+  box-shadow:
+    0 34px 90px rgba(32, 53, 72, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.glass-card {
+  border-color: rgba(255, 255, 255, 0.74);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(250, 252, 255, 0.62)),
+    rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 44px rgba(39, 59, 78, 0.1);
+}
+
+.hero-card {
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.92), rgba(246, 251, 255, 0.72)),
+    linear-gradient(135deg, rgba(226, 246, 236, 0.88), rgba(228, 239, 255, 0.76));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 20px 50px rgba(38, 64, 82, 0.11);
+}
+
+.hero-card h1,
+.island-header h2,
+.timer-copy strong {
+  letter-spacing: 0;
+}
+
+.sync-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.74);
+}
+
+.sync-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9aa7b4;
+}
+
+.sync-pill.online::before {
+  background: #28c76f;
+  animation: syncPulse 1.8s ease-in-out infinite;
+}
+
+.island-header > span {
+  color: #0e6048;
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.84);
+}
+
+.island-preview-card.refined-island {
+  min-height: 310px;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, #dff5ff 0%, #f7fbff 42%, #f4e8cf 100%);
+  box-shadow:
+    0 24px 58px rgba(39, 70, 92, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transform-origin: 50% 64%;
+}
+
+.island-preview-card.refined-island.entering {
+  animation: islandZoomIn 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.refined-island.weather-sunset {
+  background: linear-gradient(180deg, #ffe7cb 0%, #eef7ff 45%, #ead6b2 100%);
+}
+
+.refined-island.weather-night {
+  background: linear-gradient(180deg, #dfeaff 0%, #e9f0fb 45%, #d8e2ed 100%);
+}
+
+.preview-sky span {
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    24px -8px 0 rgba(255, 255, 255, 0.68),
+    52px 3px 0 rgba(255, 255, 255, 0.5);
+  animation: cloudFloat 12s ease-in-out infinite;
+}
+
+.preview-sun {
+  width: 54px;
+  height: 54px;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 30%, rgba(255, 223, 126, 0.62) 31% 58%, rgba(255, 223, 126, 0.18) 59% 100%);
+  box-shadow: 0 14px 42px rgba(255, 198, 89, 0.24);
+  transition: left 700ms cubic-bezier(0.22, 1, 0.36, 1), top 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.refined-island.weather-night .preview-sun {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.98) 0 34%, rgba(208, 224, 255, 0.5) 35% 100%);
+  box-shadow: 0 16px 46px rgba(118, 150, 210, 0.24);
+}
+
+.preview-water {
+  height: 156px;
+  background:
+    linear-gradient(180deg, rgba(135, 226, 226, 0.56), rgba(38, 145, 202, 0.68)),
+    linear-gradient(180deg, #8edfea 0%, #3aa7d6 58%, #237ab3 100%);
+}
+
+.preview-water i {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: previewWave 6.4s ease-in-out infinite;
+}
+
+.preview-shore {
+  background:
+    linear-gradient(180deg, rgba(255, 245, 218, 0.96), rgba(225, 196, 146, 0.88));
+  box-shadow:
+    0 8px 0 rgba(255, 255, 255, 0.7),
+    0 28px 48px rgba(40, 78, 96, 0.12);
+}
+
+.preview-land {
+  top: 86px;
+  height: 150px;
+  border-radius: 46px 56px 44px 52px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.18), transparent 26%),
+    radial-gradient(circle at 24% 70%, rgba(246, 217, 117, 0.72) 0 10%, transparent 11%),
+    radial-gradient(circle at 78% 24%, rgba(130, 204, 132, 0.42) 0 17%, transparent 18%),
+    linear-gradient(135deg, #c5e796 0%, #8cd28d 46%, #59b985 100%);
+  box-shadow:
+    inset 0 0 0 10px rgba(236, 248, 214, 0.74),
+    inset 0 -18px 32px rgba(54, 125, 89, 0.12),
+    18px 34px 0 #98785b,
+    23px 42px 30px rgba(72, 83, 88, 0.18);
+  transform: perspective(720px) rotateX(49deg) rotateZ(-7deg) translateY(-2px);
+}
+
+.preview-path {
+  background: linear-gradient(90deg, rgba(238, 225, 195, 0.96), rgba(211, 190, 154, 0.9));
+  box-shadow: 0 3px 0 rgba(92, 77, 57, 0.08);
+}
+
+.preview-cabin {
+  border-radius: 11px;
+  background: linear-gradient(180deg, #6ea7c7, #3b7da5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -9px rgba(34, 76, 103, 0.18),
+    0 0 0 4px rgba(240, 229, 205, 0.9),
+    0 12px 18px rgba(58, 81, 94, 0.16);
+}
+
+.preview-cabin.village-annex {
+  right: 27%;
+  top: 11%;
+  transform: scale(0.72);
+  opacity: 0.92;
+}
+
+.preview-tent {
+  background: linear-gradient(135deg, #f0d778, #d9b65f);
+  box-shadow:
+    inset -10px -7px rgba(133, 107, 58, 0.16),
+    0 12px 18px rgba(80, 77, 59, 0.12);
+}
+
+.preview-farm {
+  background:
+    radial-gradient(circle, rgba(246, 204, 92, 0.82) 0 17%, transparent 20%) 0 0 / 18px 18px,
+    rgba(116, 140, 93, 0.18);
+}
+
+.preview-tree {
+  z-index: 5;
+  width: 22px;
+  height: 46px;
+  animation: previewTreeSway 4.8s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+.preview-tree::before {
+  left: 50%;
+  top: 26px;
+  width: 7px;
+  height: 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #8b6a47, #6e4c31);
+}
+
+.preview-tree::after {
+  left: 50%;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 44% 56% 48% 52%;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.2), transparent 30%),
+    linear-gradient(145deg, #6bbf78, #2f8d65);
+  box-shadow:
+    -8px 12px 0 -8px #4ca66e,
+    8px 12px 0 -8px #3a9367,
+    0 10px 14px rgba(37, 93, 66, 0.16);
+}
+
+.preview-lamp {
+  position: absolute;
+  z-index: 7;
+  width: 7px;
+  height: 26px;
+  border-radius: 999px;
+  background: #776758;
+}
+
+.preview-lamp::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(255, 236, 174, 0.95), rgba(255, 210, 112, 0.2));
+  box-shadow: 0 0 22px rgba(255, 205, 97, 0.34);
+}
+
+.lamp-one {
+  left: 57%;
+  top: 50%;
+}
+
+.lamp-two {
+  left: 31%;
+  top: 58%;
+}
+
+.preview-stones {
+  position: absolute;
+  z-index: 6;
+  left: 58%;
+  top: 76%;
+  width: 34px;
+  height: 13px;
+  background:
+    radial-gradient(circle at 10% 60%, #b7bdb7 0 5px, transparent 6px),
+    radial-gradient(circle at 50% 38%, #d1d5ce 0 4px, transparent 5px),
+    radial-gradient(circle at 84% 64%, #a8b1ad 0 5px, transparent 6px);
+}
+
+.preview-atmosphere {
+  position: absolute;
+  z-index: 8;
+  left: 18px;
+  top: 16px;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  color: #1b2b3c;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.64);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 12px 26px rgba(43, 65, 84, 0.1);
+  backdrop-filter: blur(16px) saturate(132%);
+  -webkit-backdrop-filter: blur(16px) saturate(132%);
+}
+
+.preview-atmosphere span,
+.preview-atmosphere small {
+  color: #6a7784;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.preview-atmosphere strong {
+  color: #152233;
+  font-size: 17px;
+}
+
+.preview-copy {
+  align-items: center;
+  padding: 0 2px;
+}
+
+.preview-copy span,
+.preview-copy small {
+  color: #1a3e48;
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.preview-copy strong {
+  color: #ffffff;
+  font-size: 17px;
+  text-shadow: 0 2px 16px rgba(31, 63, 73, 0.28);
+}
+
+.island-growth-card {
+  padding: 14px;
+  border-radius: 22px;
+  display: grid;
+  gap: 10px;
+}
+
+.island-growth-card > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.island-growth-card span,
+.island-growth-card p {
+  color: #687687;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.island-growth-card strong {
+  color: #112235;
+}
+
+.island-growth-card p {
+  margin: 0;
+  line-height: 1.5;
+  font-weight: 760;
+}
+
+.island-growth-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(207, 218, 224, 0.56);
+}
+
+.island-growth-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #55c98a, #52b9dd 62%, #d6bc75);
+  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timer-focus-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 12px;
+}
+
+.timer-ring {
+  --timer-progress: 0deg;
+  width: 88px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.94) 0 58%, transparent 59%),
+    conic-gradient(#1f8fff var(--timer-progress), rgba(216, 226, 232, 0.72) 0);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 14px 28px rgba(48, 83, 102, 0.12);
+  transition: background 420ms ease;
+}
+
+.timer-ring span {
+  color: #315065;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.primary-button {
+  background: linear-gradient(135deg, #2fb874 0%, #1f8fff 100%);
+  box-shadow:
+    0 14px 28px rgba(31, 143, 255, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.icon-text-button,
+.icon-action,
+.chat-composer button {
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+
+.bottom-nav {
+  border-top: 1px solid rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 -18px 38px rgba(49, 68, 84, 0.08);
+}
+
+.bottom-nav .island-tab span {
+  background: linear-gradient(145deg, #30b978, #1f8fff);
+  box-shadow:
+    0 18px 34px rgba(31, 143, 255, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+@keyframes syncPulse {
+  0%, 100% { opacity: 0.58; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.16); }
+}
+
+@keyframes cloudFloat {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(12px); }
+}
+
+@keyframes previewWave {
+  0%, 100% { transform: translateX(-10px) rotate(-8deg); opacity: 0.42; }
+  50% { transform: translateX(16px) rotate(-8deg); opacity: 0.7; }
+}
+
+@keyframes previewTreeSway {
+  0%, 100% { rotate: -0.8deg; }
+  50% { rotate: 1.2deg; }
+}
+
+@keyframes islandZoomIn {
+  0% { transform: scale(1); filter: saturate(1); }
+  55% { transform: scale(1.025); filter: saturate(1.08); }
+  100% { transform: scale(1); filter: saturate(1); }
+}
+
 @media (max-width: 520px) {
   .mobile-stage {
     padding: 0;

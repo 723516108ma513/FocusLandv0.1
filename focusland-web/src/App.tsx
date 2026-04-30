@@ -844,6 +844,7 @@ function IslandScreen({
   onFeedback: (message: string) => void;
 }) {
   const [islandOpen, setIslandOpen] = useState(false);
+  const [isEnteringIsland, setIsEnteringIsland] = useState(false);
   const [shopCategory, setShopCategory] = useState<ShopCategory>('decor');
   const [equipped, setEquipped] = useState('sun-camp');
   const [selectedDecorationId, setSelectedDecorationId] = useState<number | null>(1);
@@ -855,6 +856,15 @@ function IslandScreen({
   ]);
   const shopRef = useRef<HTMLElement | null>(null);
   const selectedDecoration = placedDecorations.find((item) => item.instanceId === selectedDecorationId);
+  const islandProfile = getIslandProfile(plantedTrees, focusMinutes, completedPomodoros);
+
+  function openIslandImmersive() {
+    setIsEnteringIsland(true);
+    window.setTimeout(() => {
+      setIslandOpen(true);
+      setIsEnteringIsland(false);
+    }, 260);
+  }
 
   function openShop(category: ShopCategory) {
     setShopCategory(category);
@@ -906,21 +916,36 @@ function IslandScreen({
     <section className="page island-page">
       <div className="island-header">
         <div>
-          <span className="eyebrow">你的小岛屿</span>
-          <h2>像 Forest 一样，专注就会长出森林。</h2>
+          <span className="eyebrow">FocusLand 生长空间</span>
+          <h2>专注会在这里安静生长。</h2>
         </div>
-        <span>{plantedTrees}/100</span>
+        <span>{islandProfile.stage}</span>
       </div>
 
       <IslandPreview
         plantedTrees={plantedTrees}
+        focusMinutes={focusMinutes}
+        completedPomodoros={completedPomodoros}
         equipped={equipped}
+        isEntering={isEnteringIsland}
+        profile={islandProfile}
         placedDecorations={placedDecorations}
-        onOpen={() => setIslandOpen(true)}
+        onOpen={openIslandImmersive}
       />
 
+      <section className="island-growth-card glass-card">
+        <div>
+          <span>成长进度</span>
+          <strong>{plantedTrees}/100 树位</strong>
+        </div>
+        <div className="island-growth-track">
+          <span style={{ width: `${plantedTrees}%` }} />
+        </div>
+        <p>{islandProfile.unlockText}</p>
+      </section>
+
       <div className="island-quick-actions">
-        <button className="primary-button" type="button" onClick={() => setIslandOpen(true)}>
+        <button className="primary-button" type="button" onClick={openIslandImmersive}>
           <Trees size={18} />
           进入小岛
         </button>
@@ -960,10 +985,15 @@ function IslandScreen({
       )}
 
       <section className="timer-card glass-card">
-        <div className="timer-copy">
-          <span>当前番茄钟</span>
-          <strong>{formatSeconds(secondsLeft)}</strong>
-          <p>{task?.title ?? '自由专注'}</p>
+        <div className="timer-focus-row">
+          <div className="timer-copy">
+            <span>当前番茄钟</span>
+            <strong>{formatSeconds(secondsLeft)}</strong>
+            <p>{task?.title ?? '自由专注'}</p>
+          </div>
+          <div className="timer-ring" style={{ ['--timer-progress' as string]: `${Math.round(timerProgress * 360)}deg` }}>
+            <span>{Math.round(timerProgress * 100)}%</span>
+          </div>
         </div>
         <div className="timer-bar">
           <span style={{ width: `${Math.round(timerProgress * 100)}%` }} />
@@ -1135,19 +1165,42 @@ void IslandEditor;
 
 function IslandPreview({
   plantedTrees,
+  focusMinutes,
+  completedPomodoros,
   equipped,
+  profile,
+  isEntering,
   placedDecorations,
   onOpen,
 }: {
   plantedTrees: number;
+  focusMinutes: number;
+  completedPomodoros: number;
   equipped: string;
+  profile: ReturnType<typeof getIslandProfile>;
+  isEntering: boolean;
   placedDecorations: PlacedDecoration[];
   onOpen: () => void;
 }) {
+  const visibleTrees = Math.min(18, Math.max(5, Math.round(plantedTrees / 7)));
+  const treeCloud = Array.from({ length: visibleTrees }, (_, index) => ({
+    id: index,
+    left: 18 + ((index * 17) % 62),
+    top: 18 + ((index * 23) % 48),
+    scale: 0.68 + (index % 5) * 0.08,
+    delay: `${-(index % 6) * 0.42}s`,
+  }));
+  const villageUnlocked = plantedTrees >= 55;
+  const gardenUnlocked = plantedTrees >= 35;
+
   return (
-    <button className={`island-preview-card island-theme-${equipped}`} type="button" onClick={onOpen}>
+    <button
+      className={`island-preview-card refined-island island-theme-${equipped} weather-${profile.weather} ${isEntering ? 'entering' : ''}`}
+      type="button"
+      onClick={onOpen}
+    >
       <div className="preview-sky"><span /><span /><span /></div>
-      <div className="preview-sun" />
+      <div className="preview-sun" style={{ left: `${profile.sunX}%`, top: `${profile.sunY}%` }} />
       <div className="preview-water"><i /><i /><i /></div>
       <div className="preview-shore" />
       <div className="preview-land">
@@ -1155,22 +1208,34 @@ function IslandPreview({
         <span className="preview-path path-main" />
         <span className="preview-path path-side" />
         <span className="preview-cabin" />
+        {villageUnlocked && <span className="preview-cabin village-annex" />}
         <span className="preview-tent" />
-        <span className="preview-farm" />
+        {gardenUnlocked && <span className="preview-farm" />}
         <span className="preview-mailbox" />
         <span className="preview-campfire" />
-        <span className="preview-tree tree-one" />
-        <span className="preview-tree tree-two" />
-        <span className="preview-tree tree-three" />
-        <span className="preview-villager" />
+        <span className="preview-lamp lamp-one" />
+        <span className="preview-lamp lamp-two" />
+        <span className="preview-stones" />
+        {treeCloud.map((tree) => (
+          <span
+            className="preview-tree growth-tree"
+            style={{ left: `${tree.left}%`, top: `${tree.top}%`, transform: `scale(${tree.scale})`, animationDelay: tree.delay }}
+            key={tree.id}
+          />
+        ))}
         {placedDecorations.slice(0, 6).map((decoration) => (
           <DecorationSprite itemId={decoration.itemId} compact key={decoration.instanceId} />
         ))}
       </div>
+      <div className="preview-atmosphere">
+        <span>{profile.weatherText}</span>
+        <strong>{profile.stage}</strong>
+        <small>{focusMinutes} 分钟 · {completedPomodoros} 个番茄钟</small>
+      </div>
       <div className="preview-copy">
-        <span>小岛预览</span>
+        <span>{profile.nextArea}</span>
         <strong>{plantedTrees}/100 树位</strong>
-        <small>点击进入布置</small>
+        <small>点击沉浸查看</small>
       </div>
     </button>
   );
@@ -1593,6 +1658,30 @@ function formatSeconds(total: number) {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function getIslandProfile(plantedTrees: number, focusMinutes: number, completedPomodoros: number) {
+  const ratio = plantedTrees / 100;
+  const weather = completedPomodoros >= 18 ? 'night' : completedPomodoros >= 11 ? 'sunset' : 'morning';
+  const stage = ratio >= 0.78 ? '静谧村落' : ratio >= 0.55 ? '林间小屋' : ratio >= 0.35 ? '花园营地' : '初生草地';
+  const nextArea = ratio >= 0.78 ? '海岸灯塔已开放' : ratio >= 0.55 ? '村落广场解锁中' : ratio >= 0.35 ? '小屋区域成长中' : '花园区域解锁中';
+  const unlockText = ratio >= 0.78
+    ? '岛屿已经形成稳定生活区，继续专注会解锁更细的海岸光影。'
+    : ratio >= 0.55
+      ? '小屋和林地正在成型，下一阶段会出现安静的村落广场。'
+      : ratio >= 0.35
+        ? '花园区域已经展开，继续专注会让小屋和路径更完整。'
+        : '先让草地和树木稳定生长，新的区域会随着专注时间开放。';
+  return {
+    stage,
+    weather,
+    weatherText: weather === 'night' ? '夜间微光' : weather === 'sunset' ? '日落柔光' : '晴朗晨光',
+    nextArea,
+    unlockText,
+    sunX: weather === 'night' ? 82 : weather === 'sunset' ? 72 : 84,
+    sunY: weather === 'night' ? 18 : weather === 'sunset' ? 28 : 13,
+    focusMinutes,
+  };
 }
 
 export default App;
