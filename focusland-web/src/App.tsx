@@ -1,4 +1,4 @@
-import {
+﻿import {
   BookOpen,
   Bot,
   CalendarDays,
@@ -27,6 +27,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { ThreeIsland } from './island3d/ThreeIsland';
+import { NotesPanel } from './notes/NotesPanel';
+import { PinnedNoteWidget } from './notes/PinnedNoteWidget';
+import { useNotes } from './notes/useNotes';
+import type { Note } from './notes/types';
 
 type TaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
 type PlanTab = 'long' | 'week' | 'today';
@@ -50,13 +54,6 @@ type Goal = {
 type ChatMessage = {
   from: 'ai' | 'user';
   text: string;
-};
-
-type StickyNote = {
-  id: number;
-  title: string;
-  content: string;
-  updatedAt: string;
 };
 
 type ShopCategory = 'scene' | 'plant' | 'decor';
@@ -154,6 +151,7 @@ function App() {
   const [isOnline, setIsOnline] = useState(false);
   const [notice, setNotice] = useState('核心功能已就绪');
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     { from: 'ai', text: '我在。今天先守住一个 25 分钟，我们不用急着变完美。' },
@@ -164,6 +162,7 @@ function App() {
   const selectedTask = tasks.find((task) => task.taskId === selectedTaskId) ?? tasks[0];
   const plantedTrees = Math.min(100, Math.max(18, Math.floor(focusMinutes / 5)));
   const timerProgress = 1 - secondsLeft / focusSeconds;
+  const notesSystem = useNotes(notebook);
 
   useEffect(() => {
     bootstrap();
@@ -223,7 +222,10 @@ function App() {
 
   function addTask() {
     const title = newTask.trim();
-    if (!title) return;
+    if (!title) {
+      setNotice('先写下一个待办内容');
+      return;
+    }
     const task: Task = {
       taskId: Date.now(),
       title,
@@ -232,6 +234,7 @@ function App() {
     };
     setTasks((current) => [task, ...current]);
     setNewTask('');
+    setNotice(`已加入待办：${title}`);
     request<Task>('/tasks', {
       method: 'POST',
       body: JSON.stringify({ title, level: 'DAILY' }),
@@ -239,6 +242,7 @@ function App() {
   }
 
   function toggleTask(taskId: number) {
+    const target = tasks.find((task) => task.taskId === taskId);
     setTasks((current) =>
       current.map((task) =>
         task.taskId === taskId
@@ -246,6 +250,7 @@ function App() {
           : task,
       ),
     );
+    if (target) setNotice(target.status === 'COMPLETED' ? '已恢复为待开始' : `已完成：${target.title}`);
   }
 
   function saveNote(noteType: string, content: string) {
@@ -261,6 +266,7 @@ function App() {
     setTasks((current) =>
       current.map((task) => (task.taskId === selectedTask?.taskId ? { ...task, status: 'IN_PROGRESS' } : task)),
     );
+    setNotice(`番茄钟开始：${selectedTask?.title ?? '当前任务'}`);
   }
 
   function startTaskPomodoro(taskId: number) {
@@ -300,6 +306,7 @@ function App() {
   function resetPomodoro() {
     setIsRunning(false);
     setSecondsLeft(focusSeconds);
+    setNotice('番茄钟已重置');
   }
 
   function finishPomodoro() {
@@ -312,11 +319,15 @@ function App() {
         current.map((task) => (task.taskId === selectedTask.taskId ? { ...task, status: 'COMPLETED' } : task)),
       );
     }
+    setNotice('完成一个番茄钟，小岛长大一点');
   }
 
   async function sendMessage() {
     const message = chatInput.trim();
-    if (!message) return;
+    if (!message) {
+      setNotice('先写一句想和伙伴说的话');
+      return;
+    }
     setChatInput('');
     setChatMessages((current) => [...current, { from: 'user', text: message }]);
     try {
@@ -326,6 +337,8 @@ function App() {
       });
       setChatMessages((current) => [...current, { from: 'ai', text: reply.responseText }]);
     } catch {
+      setIsOnline(false);
+      setNotice('AI 暂时离线，已使用本地回复');
       setChatMessages((current) => [
         ...current,
         { from: 'ai', text: '我先用本地模式陪你。把事情切小，我们现在就开始。' },
@@ -345,12 +358,17 @@ function App() {
               progress={progress}
               tasks={tasks}
               selfNote={selfNote}
-              notebook={notebook}
               focusMinutes={focusMinutes}
               completedPomodoros={completedPomodoros}
+              pinnedNote={notesSystem.pinnedNote}
               onSelfNote={setSelfNote}
-              onNotebook={setNotebook}
               onSaveNote={saveNote}
+              onOpenNotes={() => setNotesOpen(true)}
+              onCreateNote={() => {
+                notesSystem.createNote();
+                setNotesOpen(true);
+                setNotice('已新建一条记录');
+              }}
               onToggleTask={toggleTask}
               onStartFocus={startTaskPomodoro}
               newTask={newTask}
@@ -377,6 +395,9 @@ function App() {
               onPause={() => setIsRunning(false)}
               onReset={resetPomodoro}
               onFinish={finishPomodoro}
+              pinnedNote={notesSystem.pinnedNote}
+              onOpenNotes={() => setNotesOpen(true)}
+              onFeedback={setNotice}
             />
           )}
 
@@ -405,6 +426,25 @@ function App() {
           )}
         </div>
         <Toast text={notice} />
+        {notesOpen && (
+          <NotesPanel
+            notes={notesSystem.notes}
+            selectedNote={notesSystem.selectedNote}
+            selectedNoteId={notesSystem.selectedNoteId}
+            onClose={() => {
+              if (notesSystem.selectedNote) saveNote('NOTEBOOK', notesSystem.selectedNote.content);
+              setNotesOpen(false);
+            }}
+            onCreate={notesSystem.createNote}
+            onSelect={notesSystem.setSelectedNoteId}
+            onChange={(id, patch) => {
+              notesSystem.updateNote(id, patch);
+              if (id === notesSystem.pinnedNote?.id && patch.content !== undefined) setNotebook(patch.content);
+            }}
+            onDelete={notesSystem.deleteNote}
+            onPin={notesSystem.pinNote}
+          />
+        )}
         {activeSheet && <ActionSheet title={activeSheet} onClose={() => setActiveSheet(null)} />}
         <BottomNav activeTab={activeTab} onChange={setActiveTab} />
       </section>
@@ -430,12 +470,13 @@ function HomeScreen({
   progress,
   tasks,
   selfNote,
-  notebook,
   focusMinutes,
   completedPomodoros,
+  pinnedNote,
   onSelfNote,
-  onNotebook,
   onSaveNote,
+  onOpenNotes,
+  onCreateNote,
   onToggleTask,
   onStartFocus,
   newTask,
@@ -447,76 +488,22 @@ function HomeScreen({
   progress: number;
   tasks: Task[];
   selfNote: string;
-  notebook: string;
   focusMinutes: number;
   completedPomodoros: number;
+  pinnedNote?: Note;
   onSelfNote: (value: string) => void;
-  onNotebook: (value: string) => void;
   onSaveNote: (noteType: string, content: string) => void;
+  onOpenNotes: () => void;
+  onCreateNote: () => void;
   onToggleTask: (taskId: number) => void;
   onStartFocus: (taskId: number) => void;
   newTask: string;
   onNewTask: (value: string) => void;
   onAddTask: () => void;
 }) {
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [notes, setNotes] = useState<StickyNote[]>([
-    {
-      id: 1,
-      title: '今日便签',
-      content: notebook,
-      updatedAt: '刚刚',
-    },
-    {
-      id: 2,
-      title: '复盘摘记',
-      content: '记录一次走神的触发点，以及下一次如何提前避开。',
-      updatedAt: '昨天',
-    },
-    {
-      id: 3,
-      title: '灵感池',
-      content: '把临时想到的任务先放在这里，不打断当前番茄钟。',
-      updatedAt: '本周',
-    },
-  ]);
-  const [selectedNoteId, setSelectedNoteId] = useState(1);
-  const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? notes[0];
-  const notePreview = selectedNote.content.trim() || '点进来写下今天的想法、复盘和灵感。';
-
-  function selectNote(note: StickyNote) {
-    setSelectedNoteId(note.id);
-    onNotebook(note.content);
+  function addNoteAndOpen() {
+    onCreateNote();
   }
-
-  function updateSelectedNote(content: string) {
-    setNotes((current) =>
-      current.map((note) =>
-        note.id === selectedNote.id
-          ? {
-              ...note,
-              content,
-              updatedAt: '刚刚',
-            }
-          : note,
-      ),
-    );
-    onNotebook(content);
-  }
-
-  function addStickyNote() {
-    const nextNote: StickyNote = {
-      id: Date.now(),
-      title: `便签 ${notes.length + 1}`,
-      content: '',
-      updatedAt: '刚刚',
-    };
-    setNotes((current) => [nextNote, ...current]);
-    setSelectedNoteId(nextNote.id);
-    onNotebook('');
-    setNoteOpen(true);
-  }
-
   return (
     <section className="page home-page">
       <div className="hero-card glass-card">
@@ -593,52 +580,11 @@ function HomeScreen({
             <BookOpen size={18} />
             <strong>记录本</strong>
           </div>
-          <button className="section-icon-button" type="button" onClick={addStickyNote} aria-label="新增便签">
+          <button className="section-icon-button" type="button" onClick={addNoteAndOpen} aria-label="新增记录">
             <Plus size={16} />
           </button>
         </div>
-        <button className="sticky-note-entry" type="button" onClick={() => setNoteOpen(true)}>
-          <span>{selectedNote.title}</span>
-          <strong>{notePreview}</strong>
-          <small>{selectedNote.updatedAt} · 点击进入编辑</small>
-        </button>
-        {noteOpen && (
-          <div className="sticky-note-editor">
-            <div className="sticky-note-toolbar">
-              <strong>{selectedNote.title}</strong>
-              <button
-                type="button"
-                onClick={() => {
-                  onSaveNote('NOTEBOOK', selectedNote.content);
-                  setNoteOpen(false);
-                }}
-              >
-                完成
-              </button>
-            </div>
-            <div className="sticky-note-list" aria-label="选择便签">
-              {notes.map((note) => (
-                <button
-                  className={note.id === selectedNote.id ? 'active' : ''}
-                  type="button"
-                  onClick={() => selectNote(note)}
-                  key={note.id}
-                >
-                  <strong>{note.title}</strong>
-                  <span>{note.content.trim() || '空白便签'}</span>
-                </button>
-              ))}
-            </div>
-            <textarea
-              value={selectedNote.content}
-              onChange={(event) => updateSelectedNote(event.target.value)}
-              onBlur={() => onSaveNote('NOTEBOOK', selectedNote.content)}
-              placeholder="写下今天的灵感、复盘、待整理的想法..."
-              rows={8}
-              autoFocus
-            />
-          </div>
-        )}
+        <PinnedNoteWidget note={pinnedNote} onOpen={onOpenNotes} />
       </section>
     </section>
   );
@@ -658,6 +604,7 @@ function PlanScreen({
   const [calendarExpanded, setCalendarExpanded] = useState(true);
   const [pomoEdits, setPomoEdits] = useState<Record<string, number>>({});
   const [draftGoal, setDraftGoal] = useState('');
+  const [planMessage, setPlanMessage] = useState('点击日历日期可查看当天完成记录');
   const [customGoals, setCustomGoals] = useState<Record<PlanTab, Goal[]>>({ long: [], week: [], today: [] });
   const calendarDays = ['一', '二', '三', '四', '五', '六', '日'];
   const dayRecords = useMemo(() => {
@@ -701,7 +648,10 @@ function PlanScreen({
 
   async function addGoal() {
     const title = draftGoal.trim();
-    if (!title) return;
+    if (!title) {
+      setPlanMessage('先写下一个目标内容');
+      return;
+    }
     const optimistic: Goal = {
       title,
       progress: 0,
@@ -711,6 +661,7 @@ function PlanScreen({
     };
     setCustomGoals((current) => ({ ...current, [planTab]: [optimistic, ...current[planTab]] }));
     setDraftGoal('');
+    setPlanMessage(`已新增目标：${title}`);
     try {
       const response = await fetch('/api/plan/goals', {
         method: 'POST',
@@ -739,14 +690,29 @@ function PlanScreen({
       <section className="glass-card calendar-card">
         <div className="calendar-title">
           <strong>4 月</strong>
-          <button className="calendar-toggle" type="button" onClick={() => setCalendarExpanded((value) => !value)}>
+          <button
+            className="calendar-toggle"
+            type="button"
+            onClick={() => {
+              setCalendarExpanded((value) => !value);
+              setPlanMessage(calendarExpanded ? '日历已收起' : '日历已展开');
+            }}
+          >
             {calendarExpanded ? '收起' : '展开'}
             {calendarExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
         </div>
         <div className={`calendar-grid ${calendarExpanded ? 'expanded' : 'collapsed'}`}>
           {calendarDays.map((day, index) => (
-            <button className={selectedDay === index ? 'active' : ''} type="button" key={day} onClick={() => setSelectedDay(index)}>
+            <button
+              className={selectedDay === index ? 'active' : ''}
+              type="button"
+              key={day}
+              onClick={() => {
+                setSelectedDay(index);
+                setPlanMessage(`正在查看 4 月 ${dayRecords[index].date} 日`);
+              }}
+            >
               <span>{day}</span>
               <strong>{dayRecords[index].date}</strong>
               <i style={{ height: `${Math.max(8, dayRecords[index].pomodoros * 12)}%` }} />
@@ -778,13 +744,13 @@ function PlanScreen({
       </section>
 
       <div className="plan-segment glass-card">
-        <button className={planTab === 'long' ? 'active' : ''} type="button" onClick={() => setPlanTab('long')}>
+        <button className={planTab === 'long' ? 'active' : ''} type="button" onClick={() => { setPlanTab('long'); setPlanMessage('已切换到长期目标'); }}>
           长期
         </button>
-        <button className={planTab === 'week' ? 'active' : ''} type="button" onClick={() => setPlanTab('week')}>
+        <button className={planTab === 'week' ? 'active' : ''} type="button" onClick={() => { setPlanTab('week'); setPlanMessage('已切换到本周目标'); }}>
           本周
         </button>
-        <button className={planTab === 'today' ? 'active' : ''} type="button" onClick={() => setPlanTab('today')}>
+        <button className={planTab === 'today' ? 'active' : ''} type="button" onClick={() => { setPlanTab('today'); setPlanMessage('已切换到今日目标'); }}>
           今日
         </button>
       </div>
@@ -802,12 +768,14 @@ function PlanScreen({
           <Plus size={17} />
         </button>
       </section>
+      <p className="inline-status">{planMessage}</p>
 
       <GoalGroup
         title={activeGroup.title}
         goals={visibleGoals}
         onPomodoroChange={(goal, value) => {
           setPomoEdits((current) => ({ ...current, [goal.title]: value }));
+          setPlanMessage(`${goal.title} 已完成 ${value} 个番茄钟`);
           const nextProgress = Math.min(100, Math.round((value / (goal.targetPomodoros ?? 4)) * 100));
           if (goal.goalId) {
             fetch(`/api/plan/goals/${goal.goalId}`, {
@@ -822,6 +790,7 @@ function PlanScreen({
           const nextPomodoros = Math.min(target, (goal.pomodoros ?? 0) + 1);
           const nextProgress = Math.min(100, Math.round((nextPomodoros / target) * 100));
           setPomoEdits((current) => ({ ...current, [goal.title]: nextPomodoros }));
+          setPlanMessage(`${goal.title} 进度已更新到 ${nextPomodoros}/${target}`);
           if (goal.goalId) {
             fetch(`/api/plan/goals/${goal.goalId}`, {
               method: 'PUT',
@@ -852,6 +821,9 @@ function IslandScreen({
   onPause,
   onReset,
   onFinish,
+  pinnedNote,
+  onOpenNotes,
+  onFeedback,
 }: {
   task?: Task;
   tasks: Task[];
@@ -867,6 +839,9 @@ function IslandScreen({
   onPause: () => void;
   onReset: () => void;
   onFinish: () => void;
+  pinnedNote?: Note;
+  onOpenNotes: () => void;
+  onFeedback: (message: string) => void;
 }) {
   const [islandOpen, setIslandOpen] = useState(false);
   const [shopCategory, setShopCategory] = useState<ShopCategory>('decor');
@@ -884,11 +859,13 @@ function IslandScreen({
   function openShop(category: ShopCategory) {
     setShopCategory(category);
     window.setTimeout(() => shopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+    onFeedback(category === 'scene' ? '正在选择小岛主题' : category === 'plant' ? '正在选择植物装扮' : '正在选择岛屿装饰');
   }
 
   function placeItem(item: ShopItem) {
     if (item.category === 'scene') {
       setEquipped(item.id);
+      onFeedback(`已切换主题：${item.name}`);
       return;
     }
     const next: PlacedDecoration = {
@@ -900,6 +877,7 @@ function IslandScreen({
     setPlacedDecorations((current) => [...current, next]);
     setSelectedDecorationId(next.instanceId);
     setIslandOpen(true);
+    onFeedback(`已放置：${item.name}`);
   }
 
   function moveDecoration(instanceId: number, x: number, y: number) {
@@ -915,9 +893,13 @@ function IslandScreen({
   void moveDecoration;
 
   function removeSelectedDecoration() {
-    if (!selectedDecorationId) return;
+    if (!selectedDecorationId) {
+      onFeedback('先点选一个小岛装扮');
+      return;
+    }
     setPlacedDecorations((current) => current.filter((item) => item.instanceId !== selectedDecorationId));
     setSelectedDecorationId(null);
+    onFeedback('已移除选中的装扮');
   }
 
   return (
@@ -947,6 +929,8 @@ function IslandScreen({
           装扮商店
         </button>
       </div>
+
+      <PinnedNoteWidget note={pinnedNote} onOpen={onOpenNotes} compact />
 
       {islandOpen && (
         <section className="island-editor-panel">
@@ -1019,6 +1003,7 @@ function IslandScreen({
         onCategory={setShopCategory}
         onPlace={placeItem}
         onRemove={removeSelectedDecoration}
+        onFeedback={onFeedback}
       />
     </section>
   );
@@ -1161,12 +1146,23 @@ function IslandPreview({
 }) {
   return (
     <button className={`island-preview-card island-theme-${equipped}`} type="button" onClick={onOpen}>
-      <div className="preview-sky"><span /><span /></div>
-      <div className="preview-water" />
+      <div className="preview-sky"><span /><span /><span /></div>
+      <div className="preview-sun" />
+      <div className="preview-water"><i /><i /><i /></div>
+      <div className="preview-shore" />
       <div className="preview-land">
+        <span className="preview-shadow" />
+        <span className="preview-path path-main" />
+        <span className="preview-path path-side" />
         <span className="preview-cabin" />
         <span className="preview-tent" />
         <span className="preview-farm" />
+        <span className="preview-mailbox" />
+        <span className="preview-campfire" />
+        <span className="preview-tree tree-one" />
+        <span className="preview-tree tree-two" />
+        <span className="preview-tree tree-three" />
+        <span className="preview-villager" />
         {placedDecorations.slice(0, 6).map((decoration) => (
           <DecorationSprite itemId={decoration.itemId} compact key={decoration.instanceId} />
         ))}
@@ -1284,7 +1280,7 @@ function IslandEditor({
         <button type="button" onClick={() => onOpenShop('decor')}>添加装饰</button>
         <button type="button" onClick={() => onOpenShop('plant')}>添加植物</button>
         <button type="button" onClick={() => onOpenShop('scene')}>切换主题</button>
-        <button type="button" onClick={onRemove} disabled={!selectedDecorationId}>移除选中</button>
+        <button type="button" onClick={onRemove}>移除选中</button>
       </div>
     </section>
   );
@@ -1361,6 +1357,7 @@ function IslandShop({
   onCategory,
   onPlace,
   onRemove,
+  onFeedback,
 }: {
   shopRef?: RefObject<HTMLElement | null>;
   category: ShopCategory;
@@ -1370,6 +1367,7 @@ function IslandShop({
   onCategory: (category: ShopCategory) => void;
   onPlace: (item: ShopItem) => void;
   onRemove: () => void;
+  onFeedback: (message: string) => void;
 }) {
   const categories = [
     { id: 'scene', label: '主题' },
@@ -1385,7 +1383,10 @@ function IslandShop({
           <button
             className={category === item.id ? 'active' : ''}
             type="button"
-            onClick={() => onCategory(item.id)}
+            onClick={() => {
+              onCategory(item.id);
+              onFeedback(`已切换到${item.label}`);
+            }}
             key={item.id}
           >
             {item.label}
@@ -1410,7 +1411,7 @@ function IslandShop({
             ? `已选中：${getShopItem(selectedDecoration.itemId)?.name ?? '装扮'}`
             : `已放置 ${placedDecorations.length} 个装扮，点选后可拖动位置`}
         </span>
-        <button type="button" onClick={onRemove} disabled={!selectedDecoration}>
+        <button type="button" onClick={onRemove}>
           移除选中
         </button>
       </div>

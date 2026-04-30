@@ -159,7 +159,10 @@ export function ThreeIsland({ plantedTrees }: Props) {
   }
 
   function removeSelected() {
-    if (!selectedObjectId) return;
+    if (!selectedObjectId) {
+      setSaveMessage('先选择一个装扮再移除');
+      return;
+    }
     setLayout((current) => ({ ...current, objects: current.objects.filter((item) => item.id !== selectedObjectId) }));
     setSelectedObjectId(null);
     setSaveMessage('已移除选中装扮');
@@ -252,7 +255,7 @@ export function ThreeIsland({ plantedTrees }: Props) {
 
       <div className="three-actions">
         <button type="button" onClick={placeSelectedAtCenter}>放置选中</button>
-        <button type="button" onClick={removeSelected} disabled={!selectedObjectId}>移除选中</button>
+        <button type="button" onClick={removeSelected}>移除选中</button>
         <button type="button" onClick={saveJson}>保存岛屿</button>
         <button type="button" onClick={resetLayout}>恢复默认</button>
       </div>
