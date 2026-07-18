@@ -6,14 +6,9 @@ export function useNotes(seedContent: string) {
   const [notes, setNotes] = useState<Note[]>(() => loadNotes(seedContent));
   const [selectedNoteId, setSelectedNoteId] = useState(() => notes[0]?.id ?? '');
 
-  useEffect(() => {
-    saveNotes(notes);
-  }, [notes]);
+  useEffect(() => saveNotes(notes), [notes]);
 
-  const selectedNote = useMemo(
-    () => notes.find((note) => note.id === selectedNoteId) ?? notes[0],
-    [notes, selectedNoteId],
-  );
+  const selectedNote = useMemo(() => notes.find((note) => note.id === selectedNoteId) ?? notes[0], [notes, selectedNoteId]);
   const pinnedNote = useMemo(() => notes.find((note) => note.isPinned), [notes]);
 
   function createNote() {
@@ -30,17 +25,7 @@ export function useNotes(seedContent: string) {
   }
 
   function updateNote(id: string, patch: Partial<Pick<Note, 'title' | 'content'>>) {
-    setNotes((current) =>
-      current.map((note) =>
-        note.id === id
-          ? {
-              ...note,
-              ...patch,
-              updatedAt: Date.now(),
-            }
-          : note,
-      ),
-    );
+    setNotes((current) => current.map((note) => note.id === id ? { ...note, ...patch, updatedAt: Date.now() } : note));
   }
 
   function pinNote(id: string) {
@@ -48,27 +33,9 @@ export function useNotes(seedContent: string) {
   }
 
   function deleteNote(id: string) {
-    setNotes((current) => {
-      const remaining = current.filter((note) => note.id !== id);
-      return ensureSinglePinned(remaining);
-    });
-    setSelectedNoteId((current) => {
-      if (current !== id) return current;
-      const fallback = notes.find((note) => note.id !== id);
-      return fallback?.id ?? '';
-    });
+    setNotes((current) => ensureSinglePinned(current.filter((note) => note.id !== id)));
+    setSelectedNoteId((current) => current === id ? notes.find((note) => note.id !== id)?.id ?? '' : current);
   }
 
-  return {
-    notes,
-    selectedNote,
-    selectedNoteId,
-    pinnedNote,
-    setSelectedNoteId,
-    createNote,
-    updateNote,
-    pinNote,
-    deleteNote,
-  };
+  return { notes, selectedNote, selectedNoteId, pinnedNote, setSelectedNoteId, createNote, updateNote, pinNote, deleteNote };
 }
-

@@ -1,6 +1,7 @@
 ﻿import {
   BookOpen,
   Bot,
+  BrainCircuit,
   CalendarDays,
   Check,
   ChevronDown,
@@ -9,7 +10,9 @@
   CircleUserRound,
   ClipboardList,
   Clock3,
+  CloudSun,
   Home,
+  Lightbulb,
   Leaf,
   MessageCircle,
   Pause,
@@ -17,6 +20,7 @@
   Plus,
   RotateCcw,
   Send,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Sprout,
@@ -27,6 +31,7 @@
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { ThreeIsland } from './island3d/ThreeIsland';
+import islandPreviewAsset from './assets/island-preview-v2.jpg';
 import { NotesPanel } from './notes/NotesPanel';
 import { PinnedNoteWidget } from './notes/PinnedNoteWidget';
 import { useNotes } from './notes/useNotes';
@@ -72,6 +77,12 @@ type PlacedDecoration = {
   itemId: string;
   x: number;
   y: number;
+};
+
+type IslandWorkspace = {
+  equipped: string;
+  visualMode: 'soft3d' | 'pixel';
+  decorations: PlacedDecoration[];
 };
 
 type ApiResponse<T> = {
@@ -153,6 +164,7 @@ function App() {
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
+  const [isAiReplying, setIsAiReplying] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     { from: 'ai', text: '我在。今天先守住一个 25 分钟，我们不用急着变完美。' },
   ]);
@@ -322,13 +334,14 @@ function App() {
     setNotice('完成一个番茄钟，小岛长大一点');
   }
 
-  async function sendMessage() {
-    const message = chatInput.trim();
+  async function sendMessage(messageOverride?: string) {
+    const message = (messageOverride ?? chatInput).trim();
     if (!message) {
       setNotice('先写一句想和伙伴说的话');
       return;
     }
     setChatInput('');
+    setIsAiReplying(true);
     setChatMessages((current) => [...current, { from: 'user', text: message }]);
     try {
       const reply = await request<{ responseText: string }>('/ai/chat', {
@@ -343,6 +356,8 @@ function App() {
         ...current,
         { from: 'ai', text: '我先用本地模式陪你。把事情切小，我们现在就开始。' },
       ]);
+    } finally {
+      setIsAiReplying(false);
     }
   }
 
@@ -406,6 +421,7 @@ function App() {
               partnerName={partnerName}
               chatInput={chatInput}
               messages={chatMessages}
+              isReplying={isAiReplying}
               onInput={setChatInput}
               onSend={sendMessage}
             />
@@ -846,17 +862,39 @@ function IslandScreen({
   const [islandOpen, setIslandOpen] = useState(false);
   const [isEnteringIsland, setIsEnteringIsland] = useState(false);
   const [shopCategory, setShopCategory] = useState<ShopCategory>('decor');
-  const [equipped, setEquipped] = useState('sun-camp');
+  const [workspace, setWorkspace] = useState<IslandWorkspace>(() => {
+    const fallback: IslandWorkspace = {
+      equipped: 'sun-camp',
+      visualMode: 'soft3d',
+      decorations: [
+        { instanceId: 1, itemId: 'mailbox', x: 35, y: 67 },
+        { instanceId: 2, itemId: 'coffee-table', x: 73, y: 72 },
+        { instanceId: 3, itemId: 'sunflower', x: 18, y: 42 },
+        { instanceId: 4, itemId: 'beach-chair', x: 84, y: 52 },
+      ],
+    };
+    try {
+      const saved = window.localStorage.getItem('focusland-island-workspace');
+      if (!saved) return fallback;
+      const parsed = JSON.parse(saved) as Partial<IslandWorkspace>;
+      return {
+        equipped: typeof parsed.equipped === 'string' ? parsed.equipped : fallback.equipped,
+        visualMode: parsed.visualMode === 'pixel' ? 'pixel' : 'soft3d',
+        decorations: Array.isArray(parsed.decorations) ? parsed.decorations : fallback.decorations,
+      };
+    } catch {
+      return fallback;
+    }
+  });
   const [selectedDecorationId, setSelectedDecorationId] = useState<number | null>(1);
-  const [placedDecorations, setPlacedDecorations] = useState<PlacedDecoration[]>([
-    { instanceId: 1, itemId: 'mailbox', x: 35, y: 67 },
-    { instanceId: 2, itemId: 'coffee-table', x: 73, y: 72 },
-    { instanceId: 3, itemId: 'sunflower', x: 18, y: 42 },
-    { instanceId: 4, itemId: 'beach-chair', x: 84, y: 52 },
-  ]);
   const shopRef = useRef<HTMLElement | null>(null);
+  const { equipped, visualMode, decorations: placedDecorations } = workspace;
   const selectedDecoration = placedDecorations.find((item) => item.instanceId === selectedDecorationId);
   const islandProfile = getIslandProfile(plantedTrees, focusMinutes, completedPomodoros);
+
+  useEffect(() => {
+    window.localStorage.setItem('focusland-island-workspace', JSON.stringify(workspace));
+  }, [workspace]);
 
   function openIslandImmersive() {
     setIsEnteringIsland(true);
@@ -874,7 +912,7 @@ function IslandScreen({
 
   function placeItem(item: ShopItem) {
     if (item.category === 'scene') {
-      setEquipped(item.id);
+      setWorkspace((current) => ({ ...current, equipped: item.id }));
       onFeedback(`已切换主题：${item.name}`);
       return;
     }
@@ -884,30 +922,32 @@ function IslandScreen({
       x: 44 + (placedDecorations.length % 5) * 8,
       y: 46 + (placedDecorations.length % 4) * 8,
     };
-    setPlacedDecorations((current) => [...current, next]);
+    setWorkspace((current) => ({ ...current, decorations: [...current.decorations, next] }));
     setSelectedDecorationId(next.instanceId);
     setIslandOpen(true);
     onFeedback(`已放置：${item.name}`);
   }
 
   function moveDecoration(instanceId: number, x: number, y: number) {
-    setPlacedDecorations((current) =>
-      current.map((item) =>
+    setWorkspace((current) => ({
+      ...current,
+      decorations: current.decorations.map((item) =>
         item.instanceId === instanceId
           ? { ...item, x: Math.max(6, Math.min(94, x)), y: Math.max(14, Math.min(88, y)) }
           : item,
       ),
-    );
+    }));
   }
-
-  void moveDecoration;
 
   function removeSelectedDecoration() {
     if (!selectedDecorationId) {
       onFeedback('先点选一个小岛装扮');
       return;
     }
-    setPlacedDecorations((current) => current.filter((item) => item.instanceId !== selectedDecorationId));
+    setWorkspace((current) => ({
+      ...current,
+      decorations: current.decorations.filter((item) => item.instanceId !== selectedDecorationId),
+    }));
     setSelectedDecorationId(null);
     onFeedback('已移除选中的装扮');
   }
@@ -922,11 +962,37 @@ function IslandScreen({
         <span>{islandProfile.stage}</span>
       </div>
 
+      <div className="island-mode-switch glass-card" aria-label="小岛视觉模式">
+        <button
+          className={visualMode === 'soft3d' ? 'active' : ''}
+          type="button"
+          onClick={() => {
+            setWorkspace((current) => ({ ...current, visualMode: 'soft3d' }));
+            onFeedback('已切换为柔和 3D 风格');
+          }}
+        >
+          <CloudSun size={16} />
+          柔和 3D
+        </button>
+        <button
+          className={visualMode === 'pixel' ? 'active' : ''}
+          type="button"
+          onClick={() => {
+            setWorkspace((current) => ({ ...current, visualMode: 'pixel' }));
+            onFeedback('已切换为像素岛风格');
+          }}
+        >
+          <Trees size={16} />
+          像素岛
+        </button>
+      </div>
+
       <IslandPreview
         plantedTrees={plantedTrees}
         focusMinutes={focusMinutes}
         completedPomodoros={completedPomodoros}
         equipped={equipped}
+        visualMode={visualMode}
         isEntering={isEnteringIsland}
         profile={islandProfile}
         placedDecorations={placedDecorations}
@@ -966,7 +1032,19 @@ function IslandScreen({
             </div>
             <button type="button" onClick={() => setIslandOpen(false)}>收起</button>
           </div>
-          <ThreeIsland plantedTrees={plantedTrees} />
+          <IslandEditor
+            plantedTrees={plantedTrees}
+            equipped={equipped}
+            visualMode={visualMode}
+            placedDecorations={placedDecorations}
+            selectedDecorationId={selectedDecorationId}
+            onSelect={setSelectedDecorationId}
+            onMove={moveDecoration}
+            onOpenShop={openShop}
+            onRemove={removeSelectedDecoration}
+            onClose={() => setIslandOpen(false)}
+          />
+          {visualMode === 'soft3d' && <ThreeIsland plantedTrees={plantedTrees} />}
         </section>
       )}
 
@@ -1043,46 +1121,85 @@ function AiScreen({
   partnerName,
   chatInput,
   messages,
+  isReplying,
   onInput,
   onSend,
 }: {
   partnerName: string;
   chatInput: string;
   messages: ChatMessage[];
+  isReplying: boolean;
   onInput: (value: string) => void;
-  onSend: () => void;
+  onSend: (messageOverride?: string) => void;
 }) {
+  const feedRef = useRef<HTMLDivElement | null>(null);
+  const suggestions = [
+    { icon: Lightbulb, label: '帮我拆解任务', prompt: '帮我把今天最重要的任务拆成三个可以立刻行动的小步骤。' },
+    { icon: BrainCircuit, label: '整理当前思路', prompt: '我现在有点乱，请用三个问题帮我理清当前最该做的事。' },
+    { icon: ShieldCheck, label: '开始专注陪伴', prompt: '我要开始一个番茄钟，请给我一句简短的专注提醒。' },
+  ];
+
+  useEffect(() => {
+    feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight, behavior: 'smooth' });
+  }, [isReplying, messages]);
+
   return (
     <section className="page ai-page">
       <div className="partner-card glass-card">
-        <div className="partner-avatar">
-          <Bot size={32} />
+        <div className="partner-avatar-wrap">
+          <div className="partner-avatar">
+            <Bot size={30} />
+          </div>
+          <span className="partner-online" aria-label="伙伴在线" />
         </div>
         <div>
           <span className="eyebrow">你的 AI 伙伴</span>
           <h2>{partnerName}</h2>
-          <p>温和、理性、少打扰。会记住你的节奏。</p>
+          <p>温和、理性、少打扰。正在陪你保持今天的节奏。</p>
         </div>
       </div>
 
-      <div className="chat-feed">
+      <div className="ai-insight-strip" aria-label="今日陪伴状态">
+        <span><BrainCircuit size={15} />专注节奏稳定</span>
+        <span><ShieldCheck size={15} />隐私本地优先</span>
+      </div>
+
+      <div className="ai-suggestions" aria-label="快捷提问">
+        {suggestions.map((suggestion) => {
+          const Icon = suggestion.icon;
+          return (
+            <button type="button" onClick={() => onSend(suggestion.prompt)} disabled={isReplying} key={suggestion.label}>
+              <Icon size={16} />
+              {suggestion.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="chat-feed" ref={feedRef} aria-live="polite">
         {messages.map((message, index) => (
           <div className={`chat-bubble ${message.from}`} key={`${message.from}-${index}`}>
             {message.text}
           </div>
         ))}
+        {isReplying && (
+          <div className="chat-bubble ai typing-bubble" aria-label="AI 正在思考">
+            <i /><i /><i />
+          </div>
+        )}
       </div>
 
-      <div className="chat-composer glass-card">
+      <div className={`chat-composer glass-card ${chatInput.trim() ? 'has-content' : ''}`}>
         <input
           value={chatInput}
           onChange={(event) => onInput(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') onSend();
+            if (event.key === 'Enter' && !isReplying) onSend();
           }}
-          placeholder="和小专说点什么"
+          placeholder={isReplying ? '伙伴正在思考…' : '和小专说点什么'}
+          disabled={isReplying}
         />
-        <button type="button" onClick={onSend} aria-label="发送">
+        <button type="button" onClick={() => onSend()} aria-label="发送" disabled={isReplying || !chatInput.trim()}>
           <Send size={18} />
         </button>
       </div>
@@ -1168,6 +1285,7 @@ function IslandPreview({
   focusMinutes,
   completedPomodoros,
   equipped,
+  visualMode,
   profile,
   isEntering,
   placedDecorations,
@@ -1177,6 +1295,7 @@ function IslandPreview({
   focusMinutes: number;
   completedPomodoros: number;
   equipped: string;
+  visualMode: 'soft3d' | 'pixel';
   profile: ReturnType<typeof getIslandProfile>;
   isEntering: boolean;
   placedDecorations: PlacedDecoration[];
@@ -1195,10 +1314,11 @@ function IslandPreview({
 
   return (
     <button
-      className={`island-preview-card refined-island island-theme-${equipped} weather-${profile.weather} ${isEntering ? 'entering' : ''}`}
+      className={`island-preview-card refined-island island-theme-${equipped} visual-${visualMode} weather-${profile.weather} ${isEntering ? 'entering' : ''}`}
       type="button"
       onClick={onOpen}
     >
+      <img className="island-artwork" src={islandPreviewAsset} alt="FocusLand 专注小岛预览" />
       <div className="preview-sky"><span /><span /><span /></div>
       <div className="preview-sun" style={{ left: `${profile.sunX}%`, top: `${profile.sunY}%` }} />
       <div className="preview-water"><i /><i /><i /></div>
@@ -1224,7 +1344,13 @@ function IslandPreview({
           />
         ))}
         {placedDecorations.slice(0, 6).map((decoration) => (
-          <DecorationSprite itemId={decoration.itemId} compact key={decoration.instanceId} />
+          <span
+            className="preview-decoration"
+            style={{ left: `${decoration.x}%`, top: `${decoration.y}%` }}
+            key={decoration.instanceId}
+          >
+            <DecorationSprite itemId={decoration.itemId} compact />
+          </span>
         ))}
       </div>
       <div className="preview-atmosphere">
@@ -1244,6 +1370,7 @@ function IslandPreview({
 function IslandEditor({
   plantedTrees,
   equipped,
+  visualMode,
   placedDecorations,
   selectedDecorationId,
   onSelect,
@@ -1254,6 +1381,7 @@ function IslandEditor({
 }: {
   plantedTrees: number;
   equipped: string;
+  visualMode: 'soft3d' | 'pixel';
   placedDecorations: PlacedDecoration[];
   selectedDecorationId: number | null;
   onSelect: (id: number | null) => void;
@@ -1308,7 +1436,7 @@ function IslandEditor({
         </div>
         <button type="button" onClick={onClose}>收起</button>
       </div>
-      <div className={`island-world island-theme-${equipped}`} ref={worldRef}>
+      <div className={`island-world island-theme-${equipped} visual-${visualMode}`} ref={worldRef}>
         <div className="world-sky"><span className="cloud cloud-a" /><span className="cloud cloud-b" /></div>
         <div className="world-sea" />
         <div className="world-beach" />

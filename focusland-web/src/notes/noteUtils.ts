@@ -1,6 +1,13 @@
 import type { Note } from './types';
 
 const STORAGE_KEY = 'focusland-notes';
+const MOJIBAKE_PATTERN = /[鏂宀绉娴閭灏锛鈥褰笨]/;
+const repairedTitles = ['今日便签', '复盘摘记', '灵感池'];
+const repairedContents = [
+  '番茄钟结束后，记录一下分心出现在哪个时间点。',
+  '记录一次走神的触发点，以及下一次如何提前避开。',
+  '把临时想到的任务先放在这里，不打断当前番茄钟。',
+];
 
 export function createDefaultNotes(seedContent: string): Note[] {
   const now = Date.now();
@@ -38,10 +45,10 @@ export function loadNotes(seedContent: string): Note[] {
     return ensureSinglePinned(
       parsed
         .filter((note) => typeof note.id === 'string')
-        .map((note) => ({
+        .map((note, index) => ({
           id: note.id,
-          title: note.title || '未命名记录',
-          content: note.content || '',
+          title: MOJIBAKE_PATTERN.test(note.title) ? repairedTitles[index] ?? '未命名记录' : note.title || '未命名记录',
+          content: MOJIBAKE_PATTERN.test(note.content) ? repairedContents[index] ?? '' : note.content || '',
           updatedAt: typeof note.updatedAt === 'number' ? note.updatedAt : Date.now(),
           isPinned: Boolean(note.isPinned),
         })),
@@ -64,7 +71,7 @@ export function ensureSinglePinned(notes: Note[]) {
 export function notePreview(content: string, fallback = '还没有内容，点开写下今天的想法。') {
   const compact = content
     .split('\n')
-    .map((line) => line.replace(/^[-*•]\s*/, '').trim())
+    .map((line) => line.replace(/^[-*•\s]*/, '').trim())
     .filter(Boolean)
     .join(' ');
   return compact || fallback;
@@ -78,4 +85,3 @@ export function formatNoteTime(value: number) {
   if (diff < 604800000) return `${Math.floor(diff / 86400000)} 天前`;
   return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(value);
 }
-

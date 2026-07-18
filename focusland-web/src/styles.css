@@ -3112,6 +3112,35 @@ textarea {
   border-radius: 30px;
 }
 
+.partner-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 92% 12%, rgba(93, 191, 255, 0.18), transparent 30%),
+    radial-gradient(circle at 8% 86%, rgba(85, 201, 138, 0.16), transparent 30%),
+    rgba(255, 255, 255, 0.78);
+}
+
+.partner-card::after {
+  content: "";
+  position: absolute;
+  right: -22px;
+  bottom: -46px;
+  width: 116px;
+  height: 116px;
+  border: 1px solid rgba(31, 143, 255, 0.14);
+  border-radius: 50%;
+  box-shadow: inset 0 0 28px rgba(47, 184, 116, 0.08);
+  pointer-events: none;
+}
+
+.partner-avatar-wrap {
+  position: relative;
+  width: 70px;
+  height: 70px;
+}
+
 .partner-avatar,
 .profile-avatar {
   width: 70px;
@@ -3123,18 +3152,88 @@ textarea {
   background: linear-gradient(145deg, rgba(231, 246, 235, 0.96), rgba(211, 232, 218, 0.92));
 }
 
+.partner-avatar {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 14px 28px rgba(31, 111, 69, 0.14);
+}
+
+.partner-online {
+  position: absolute;
+  right: -1px;
+  bottom: 1px;
+  width: 15px;
+  height: 15px;
+  border: 3px solid rgba(255, 255, 255, 0.96);
+  border-radius: 50%;
+  background: #26b86f;
+  box-shadow: 0 4px 12px rgba(38, 184, 111, 0.28);
+}
+
 .ai-page {
   min-height: 100%;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.ai-insight-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-insight-strip span {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid rgba(82, 114, 134, 0.1);
+  border-radius: 999px;
+  color: #355263;
+  background: rgba(255, 255, 255, 0.64);
+  font-size: 11px;
+  font-weight: 800;
+  backdrop-filter: blur(14px);
+}
+
+.ai-suggestions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ai-suggestions button {
+  min-height: 68px;
+  border: 1px solid rgba(83, 112, 129, 0.1);
+  border-radius: 17px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 7px;
+  padding: 10px;
+  color: #26445a;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow: 0 10px 24px rgba(47, 73, 91, 0.07);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.ai-suggestions button svg {
+  color: #198b68;
 }
 
 .chat-feed {
-  min-height: 390px;
+  min-height: 260px;
+  max-height: 390px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   overflow: auto;
-  padding: 4px 0;
+  padding: 8px 3px;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
 }
 
 .chat-bubble {
@@ -3149,12 +3248,38 @@ textarea {
   align-self: flex-start;
   color: #25364b;
   background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 22px rgba(40, 67, 86, 0.07);
 }
 
 .chat-bubble.user {
   align-self: flex-end;
   color: #fff;
-  background: #1f6f45;
+  background: linear-gradient(135deg, #1b9d70, #237fd4);
+  box-shadow: 0 10px 24px rgba(31, 127, 160, 0.16);
+}
+
+.typing-bubble {
+  min-width: 62px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.typing-bubble i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6d8290;
+  animation: typingDot 1.1s ease-in-out infinite;
+}
+
+.typing-bubble i:nth-child(2) { animation-delay: 120ms; }
+.typing-bubble i:nth-child(3) { animation-delay: 240ms; }
+
+@keyframes typingDot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
 }
 
 .chat-composer {
@@ -3165,6 +3290,15 @@ textarea {
   gap: 10px;
   padding: 8px 8px 8px 16px;
   border-radius: 24px;
+  border: 1px solid rgba(72, 105, 124, 0.1);
+  transition: border-color 220ms ease, box-shadow 220ms ease, background 220ms ease;
+}
+
+.chat-composer.has-content,
+.chat-composer:focus-within {
+  border-color: rgba(31, 143, 255, 0.24);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 15px 34px rgba(40, 87, 112, 0.11);
 }
 
 .chat-composer input {
@@ -3330,6 +3464,31 @@ textarea {
     0 24px 58px rgba(39, 70, 92, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.72);
   transform-origin: 50% 64%;
+}
+
+.island-artwork {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 52%;
+  opacity: 0.36;
+  mix-blend-mode: multiply;
+  filter: saturate(0.9) contrast(0.96);
+  transition: opacity 480ms ease, transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.island-preview-card:hover .island-artwork,
+.island-preview-card:focus-visible .island-artwork {
+  opacity: 0.48;
+  transform: scale(1.035);
+}
+
+.island-preview-card > :not(.island-artwork) {
+  position: relative;
+  z-index: 1;
 }
 
 .island-preview-card.refined-island.entering {
@@ -3515,6 +3674,161 @@ textarea {
     radial-gradient(circle at 10% 60%, #b7bdb7 0 5px, transparent 6px),
     radial-gradient(circle at 50% 38%, #d1d5ce 0 4px, transparent 5px),
     radial-gradient(circle at 84% 64%, #a8b1ad 0 5px, transparent 6px);
+}
+
+.preview-decoration {
+  position: absolute;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -58%) scale(0.72);
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 5px 5px rgba(39, 72, 66, 0.16));
+  pointer-events: none;
+}
+
+.island-editor-panel {
+  display: grid;
+  gap: 12px;
+  animation: islandPanelIn 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.island-editor-panel .island-editor {
+  overflow: hidden;
+  border-radius: 26px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 18px 42px rgba(37, 68, 82, 0.12);
+}
+
+.island-editor-panel .island-world {
+  min-height: 350px;
+  touch-action: none;
+}
+
+.placed-decoration {
+  cursor: grab;
+  touch-action: none;
+}
+
+.placed-decoration:active {
+  cursor: grabbing;
+}
+
+.placed-decoration.selected {
+  filter: drop-shadow(0 0 0.42rem rgba(31, 143, 255, 0.72));
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(31, 143, 255, 0.38);
+  outline-offset: 3px;
+}
+
+@keyframes islandPanelIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+}
+
+.chat-composer button:disabled,
+.ai-suggestions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.island-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  border-radius: 18px;
+}
+
+.island-mode-switch button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #657687;
+  background: transparent;
+  font-weight: 850;
+}
+
+.island-mode-switch button.active {
+  color: #163f36;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 20px rgba(37, 72, 82, 0.1);
+}
+
+.refined-island.visual-pixel {
+  image-rendering: pixelated;
+  border-radius: 18px;
+  filter: saturate(1.08) contrast(1.02);
+}
+
+.refined-island.visual-pixel .island-artwork {
+  opacity: 0.28;
+  image-rendering: pixelated;
+  filter: saturate(1.12) contrast(1.08);
+}
+
+.refined-island.visual-pixel .preview-land,
+.island-world.visual-pixel {
+  border-radius: 8px;
+}
+
+.refined-island.visual-pixel .preview-tree,
+.island-world.visual-pixel .forest-tree,
+.island-world.visual-pixel .placed-decoration {
+  image-rendering: pixelated;
+  filter: saturate(1.08) contrast(1.08) drop-shadow(3px 4px 0 rgba(35, 73, 61, 0.14));
+}
+
+.refined-island.visual-pixel .preview-tree::after,
+.island-world.visual-pixel .forest-tree::after {
+  border-radius: 3px;
+  clip-path: polygon(50% 0, 100% 36%, 82% 36%, 100% 68%, 72% 68%, 84% 100%, 16% 100%, 28% 68%, 0 68%, 18% 36%, 0 36%);
+}
+
+button,
+[role="button"] {
+  cursor: pointer;
+  transition:
+    color 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 220ms ease,
+    opacity 200ms ease,
+    filter 200ms ease;
+}
+
+button:not(:disabled):hover {
+  filter: saturate(1.04) brightness(1.015);
+}
+
+button:not(:disabled):active {
+  filter: saturate(1.06) brightness(0.96);
+}
+
+button:disabled {
+  cursor: not-allowed;
 }
 
 .preview-atmosphere {

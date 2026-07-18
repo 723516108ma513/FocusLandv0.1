@@ -15,9 +15,8 @@ export function PinnedNoteWidget({ note, onOpen, compact = false }: Props) {
       <span>
         <small>{note ? `置顶记录 · ${formatNoteTime(note.updatedAt)}` : '记录本'}</small>
         <strong>{note?.title || '还没有置顶记录'}</strong>
-        <em>{note ? notePreview(note.content) : '创建一条记录并设为首页展示。'}</em>
+        <em>{note ? notePreview(note.content) : '创建一条记录并设置为首页展示。'}</em>
       </span>
     </button>
   );
 }
-
